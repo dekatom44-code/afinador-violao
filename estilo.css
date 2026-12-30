@@ -1,0 +1,26 @@
+:root { --bg: #121212; --surface: #1e1e1e; --text: #f0f0f0; --accent: #00e5ff; --warn: #ffb700; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; text-align: center; }
+h1 { font-size: 1.3rem; }
+#tabs { display: flex; }
+.tab { flex: 1; border: 0; background: none; color: var(--text); padding: 12px 2px; }
+.tab.active { background: var(--surface); color: var(--accent); }
+.panel { display: none; padding: 12px; }
+.panel.visible { display: block; }
+.btn, select { background: var(--surface); color: var(--text); border: 1px solid #555; border-radius: 6px; padding: 9px; margin: 4px; }
+.btn.primary { background: var(--accent); color: var(--bg); }
+.btn.perto { border: 3px solid var(--accent); }
+#nota { font-size: 2.4rem; margin: 8px; }
+.medidor { position: relative; height: 50px; background: linear-gradient(90deg, #553f00 45%, #00663f 45% 55%, #661f1f 55%); border-radius: 8px; }
+#needle { position: absolute; left: 50%; width: 4px; height: 100%; background: var(--accent); transform: translateX(-50%); transition: left .1s; }
+.escala-medidor { display: flex; justify-content: space-between; }
+#braco { overflow-x: auto; }
+svg text { text-anchor: middle; font-size: 11px; }
+svg .num { fill: var(--text); }
+svg .nome { fill: #000; font-weight: bold; }
+#braco g { cursor: pointer; }
+#diagramas { display: flex; flex-wrap: wrap; justify-content: center; }
+figure { margin: 8px; }
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 4px; border-bottom: 1px solid var(--surface); }
+svg .rotulo { fill: var(--text); font-size: 12px; text-anchor: end; }
+.panel p { text-align: left; line-height: 1.5; }

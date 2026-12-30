@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121212">
+  <title>Afinador de Violão</title>
+  <link rel="stylesheet" href="estilo.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icone.svg">
+</head>
+<body>
+  <h1>Afinador de Violão</h1>
+  <nav id="tabs">
+    <button class="tab active" data-tab="afinador">Afinador</button>
+    <button class="tab" data-tab="escala">Escalas/CAGED</button>
+    <button class="tab" data-tab="acorde">Acordes</button>
+    <button class="tab" data-tab="campo">Campo Harmônico</button>
+  </nav>
+
+  <section id="tab-afinador" class="panel visible">
+    <button id="btn-micro" class="btn primary">Ligar microfone</button>
+    <p id="mic-status" role="status"></p>
+    <div id="nota">—</div>
+    <div class="medidor"><span id="needle"></span></div>
+    <div class="escala-medidor"><span>Baixo</span><span>Afinado</span><span>Alto</span></div>
+    <p id="hz">Toque uma corda</p>
+    <p id="cents"></p>
+    <div id="referencias"></div>
+  </section>
+
+  <section id="tab-escala" class="panel">
+    <label>Tônica <select id="tonica-escala"></select></label>
+    <label>Escala <select id="tipo-escala">
+      <option value="maior">Maior</option>
+      <option value="menor">Menor natural</option>
+      <option value="pentaMaior">Pentatônica maior</option>
+      <option value="pentaMenor">Pentatônica menor</option>
+      <option value="blues">Blues</option>
+    </select></label>
+    <div id="caged"></div>
+    <div id="braco"></div>
+    <p id="lista-notas"></p>
+    <div id="penta"></div>
+    <button id="tocar-desenho" class="btn primary">▶ Tocar desenho</button>
+    <button id="parar-som" class="btn">⏹ Parar</button>
+    <button id="btn-explique" class="btn">📖 Explique</button>
+    <div id="explicacao" hidden>
+    <h2>Estudo da pentatônica</h2>
+    <p>A pentatônica tem 5 notas e 5 desenhos que cobrem o braço inteiro.
+    Estude um desenho por vez: toque subindo e descendo devagar, depois
+    ligue um desenho ao vizinho e improvise sobre uma progressão simples
+    (ex.: Am – G – F – G). A tônica, em azul, é a nota de repouso.</p>
+    <h2>O que é o sistema CAGED?</h2>
+    <p>CAGED são as 5 formas de acorde aberto que todo violonista conhece:
+    <b>C, A, G, E e D</b> (Dó, Lá, Sol, Mi e Ré). A ideia é simples: cada
+    desenho de acorde aberto pode "andar" pelo braço usando o dedo
+    indicador como pestana, no lugar da pestana do violão. Assim, o mesmo
+    acorde pode ser tocado em 5 regiões diferentes do braço — e cada
+    região vira um desenho de escala.</p>
+    <p>Para achar a tônica de cada forma: na forma <b>E</b> e na forma
+    <b>G</b>, a tônica fica na 6ª corda; na forma <b>A</b> e na forma
+    <b>C</b>, na 5ª corda; na forma <b>D</b>, na 4ª corda. Escolha a
+    tônica e a escala acima e toque nos botões "Forma C/A/G/E/D" para ver
+    cada região destacada no braço, com a tônica em azul.</p>
+    </div>
+  </section>
+
+  <section id="tab-acorde" class="panel">
+    <label>Tônica <select id="tonica-acorde"></select></label>
+    <label>Tipo <select id="tipo-acorde"></select></label>
+    <p id="info-acorde"></p>
+    <div id="diagramas"></div>
+  </section>
+
+  <section id="tab-campo" class="panel">
+    <label>Tônica <select id="tonica-campo"></select></label>
+    <label>Modo <select id="modo-campo">
+      <option value="maior">Maior</option>
+      <option value="natural">Menor natural</option>
+      <option value="harmonica">Menor harmônica</option>
+      <option value="melodica">Menor melódica</option>
+    </select></label>
+    <table>
+      <thead><tr><th>Grau</th><th>Acorde</th><th>Tipo</th><th>Função</th></tr></thead>
+      <tbody id="campo-corpo"></tbody>
+    </table>
+    <div id="campo-diagrama"></div>
+    <h2>Progressões</h2>
+    <div id="progressoes"></div>
+  </section>
+
+  <script src="musica.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
