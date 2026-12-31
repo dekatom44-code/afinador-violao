@@ -939,3 +939,16 @@
   };
 
 })();
+  let promptInstalar = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    promptInstalar = e;
+    $('btn-instalar').hidden = false;
+  });
+  $('btn-instalar').onclick = async () => {
+    if (!promptInstalar) return;
+    promptInstalar.prompt();
+    await promptInstalar.userChoice;
+    promptInstalar = null;
+    $('btn-instalar').hidden = true;
+  };
