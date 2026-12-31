@@ -11,13 +11,14 @@
   <link rel="icon" href="icone.svg">
 </head>
 <body>
-  <header><h1>🎸 Afinador &amp; Estudo <span id="versao-app">v46</span></h1></header>
+  <header><h1>🎸 Afinador &amp; Estudo <span id="versao-app">v49</span></h1></header>
   <nav id="tabs">
     <button class="tab active" data-tab="afinador"><span>🎸</span>Afinador</button>
     <button class="tab" data-tab="escala"><span>🎵</span>Escalas</button>
     <button class="tab" data-tab="acorde"><span>🎼</span>Acordes</button>
     <button class="tab" data-tab="campo"><span>🎶</span>Harmonia</button>
     <button class="tab" data-tab="descobrir"><span>🔍</span>Descobrir</button>
+    <button class="tab" data-tab="estudio"><span>🎙️</span>Estúdio</button>
   </nav>
 
   <section id="tab-afinador" class="panel visible">
@@ -122,6 +123,43 @@
     <button id="ouvir-montado" class="btn primary">▶ Ouvir</button>
     <button id="btn-pestana" class="btn">Pestana</button>
     <button id="limpar-montado" class="btn">Limpar</button>
+  </section>
+
+  <section id="tab-estudio" class="panel">
+    <div class="cartao">
+      <h2>⏱️ Metrônomo</h2>
+      <label>BPM <input id="metro-bpm" type="range" min="40" max="200" value="80"> <b id="metro-bpm-num">80</b></label>
+      <label>Compasso <select id="metro-compasso"><option>2</option><option>3</option><option selected>4</option><option>6</option></select></label>
+      <label><input type="checkbox" id="metro-speed"> Speed trainer (+5 bpm a cada 8 compassos)</label>
+      <div id="metro-luz" style="font-size:2rem">⚪</div>
+      <button id="metro-play" class="btn primary">▶ Ligar</button>
+    </div>
+    <div class="cartao">
+      <h2>🎙️ Gravador de base em loop</h2>
+      <p>Grave a base do solo e pratique por cima, repetindo sem parar.</p>
+      <button id="rec-gravar" class="btn primary">● Gravar</button>
+      <button id="rec-parar" class="btn">⏹ Parar</button>
+      <button id="rec-loop" class="btn">🔁 Loop: ligado</button>
+      <div id="rec-tempo" style="font-size:1.6rem;font-weight:800">0:00</div>
+      <audio id="rec-audio" controls loop style="display:block;margin:8px auto;max-width:100%"></audio>
+      <input id="rec-nome" placeholder="Nome da base (ex.: blues em Lá)">
+      <button id="rec-salvar" class="btn">💾 Salvar base</button>
+      <div id="rec-lista"></div>
+    </div>
+    <div class="cartao">
+      <h2>🎵 Drone e backing track</h2>
+      <label>Tom <select id="drone-tom"></select></label>
+      <button id="drone-play" class="btn primary">▶ Drone</button>
+      <button id="backing-play" class="btn">▶ Backing I–V–vi–IV</button>
+      <button id="estudio-parar" class="btn">⏹ Parar tudo</button>
+    </div>
+    <div class="cartao">
+      <h2>🏋️ Exercícios</h2>
+      <p>Troca de acordes no tempo, arpejo do campo e quiz de graus — usando o metrônomo acima.</p>
+      <button id="ex-troca" class="btn">Troca C ↔ G no tempo</button>
+      <button id="ex-arpejo" class="btn">Arpejo do campo de Dó</button>
+      <p id="ex-texto"></p>
+    </div>
   </section>
 
   <section id="tab-campo" class="panel">

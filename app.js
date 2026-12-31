@@ -789,4 +789,153 @@
   braco();
   acorde();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+  // ===== Estúdio: metrônomo, gravador, drone, backing, exercícios =====
+  let metroTimer = null, metroTempo = 0, metroCompassos = 0;
+  function clique(agudo) {
+    audio();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = agudo ? 1560 : 1040;
+    g.gain.setValueAtTime(0.25, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.07);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.08);
+  }
+  $('metro-bpm').oninput = () => { $('metro-bpm-num').textContent = $('metro-bpm').value; };
+  $('metro-play').onclick = () => {
+    if (metroTimer) { clearInterval(metroTimer); metroTimer = null; $('metro-play').textContent = '▶ Ligar'; return; }
+    $('metro-play').textContent = '⏹ Desligar'; metroTempo = 0; metroCompassos = 0;
+    const bater = () => {
+      const compasso = Number($('metro-compasso').value);
+      clique(metroTempo % compasso === 0);
+      $('metro-luz').textContent = metroTempo % compasso === 0 ? '🟢' : '🔵';
+      metroTempo++;
+      if (metroTempo % compasso === 0) {
+        metroCompassos++;
+        if ($('metro-speed').checked && metroCompassos % 8 === 0) {
+          const novo = Math.min(200, Number($('metro-bpm').value) + 5);
+          $('metro-bpm').value = novo; $('metro-bpm-num').textContent = novo;
+          clearInterval(metroTimer);
+          metroTimer = setInterval(bater, 60000 / novo);
+        }
+      }
+    };
+    bater();
+    metroTimer = setInterval(bater, 60000 / Number($('metro-bpm').value));
+  };
+
+  let gravador = null, pedacos = [], urlBase = null;
+  $('rec-gravar').onclick = async () => {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+    pedacos = [];
+    gravador = new MediaRecorder(stream);
+    gravador.ondataavailable = (e) => pedacos.push(e.data);
+    gravador.onstop = () => {
+      stream.getTracks().forEach((tr) => tr.stop());
+      urlBase = URL.createObjectURL(new Blob(pedacos, { type: gravador.mimeType }));
+      $('rec-audio').src = urlBase;
+      $('rec-audio').play();
+    };
+    gravador.start();
+    $('rec-gravar').textContent = '🔴 Gravando...';
+    const inicio = Date.now();
+    clearInterval(window._recTimer);
+    window._recTimer = setInterval(() => {
+      const s = Math.floor((Date.now() - inicio) / 1000);
+      $('rec-tempo').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    }, 250);
+  };
+  $('rec-parar').onclick = () => {
+    if (gravador && gravador.state === 'recording') gravador.stop();
+    clearInterval(window._recTimer);
+    $('rec-gravar').textContent = '● Gravar';
+  };
+  $('rec-loop').onclick = () => {
+    const audio = $('rec-audio');
+    audio.loop = !audio.loop;
+    $('rec-loop').textContent = audio.loop ? '🔁 Loop: ligado' : '🔁 Loop: desligado';
+    $('rec-loop').classList.toggle('primary', audio.loop);
+  };
+  $('rec-loop').classList.add('primary');
+  function listarBases() {
+    const bases = JSON.parse(localStorage.getItem('bases') || '[]');
+    $('rec-lista').innerHTML = bases.map((b) => `<p>🎸 ${b}</p>`).join('');
+  }
+  $('rec-salvar').onclick = () => {
+    const nome = $('rec-nome').value.trim() || 'Base sem nome';
+    const bases = JSON.parse(localStorage.getItem('bases') || '[]');
+    bases.push(nome);
+    localStorage.setItem('bases', JSON.stringify(bases));
+    if (urlBase) {
+      // Converte para WAV, que abre em qualquer aparelho
+      audio();
+      fetch(urlBase).then((r) => r.arrayBuffer()).then((buf) => ctx.decodeAudioData(buf)).then((audioBuf) => {
+        const canais = Math.min(2, audioBuf.numberOfChannels);
+        const amostras = audioBuf.length * canais;
+        const dados = new DataView(new ArrayBuffer(44 + amostras * 2));
+        const escreve = (o, s) => { for (let i = 0; i < s.length; i++) dados.setUint8(o + i, s.charCodeAt(i)); };
+        escreve(0, 'RIFF'); dados.setUint32(4, 36 + amostras * 2, true); escreve(8, 'WAVEfmt ');
+        dados.setUint32(16, 16, true); dados.setUint16(20, 1, true); dados.setUint16(22, canais, true);
+        dados.setUint32(24, audioBuf.sampleRate, true);
+        dados.setUint32(28, audioBuf.sampleRate * canais * 2, true);
+        dados.setUint16(32, canais * 2, true); dados.setUint16(34, 16, true);
+        escreve(36, 'data'); dados.setUint32(40, amostras * 2, true);
+        let o = 44;
+        for (let i = 0; i < audioBuf.length; i++) {
+          for (let c = 0; c < canais; c++) {
+            const v = Math.max(-1, Math.min(1, audioBuf.getChannelData(c)[i]));
+            dados.setInt16(o, v * 32767, true); o += 2;
+          }
+        }
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([dados], { type: 'audio/wav' }));
+        a.download = nome + '.wav';
+        a.click();
+      });
+    }
+    listarBases();
+  };
+  listarBases();
+
+  M.NOTAS.forEach((n) => $('drone-tom').add(new Option(n, n)));
+  let droneOsc = null, backingTimer = null;
+  $('drone-play').onclick = () => {
+    audio();
+    if (droneOsc) { droneOsc.stop(); droneOsc = null; return; }
+    droneOsc = ctx.createOscillator();
+    const g = ctx.createGain(); g.gain.value = 0.12;
+    droneOsc.frequency.value = M.freqMidi(48 + M.pc($('drone-tom').value));
+    droneOsc.connect(g).connect(ctx.destination);
+    droneOsc.start();
+  };
+  $('backing-play').onclick = () => {
+    if (backingTimer) { clearInterval(backingTimer); backingTimer = null; return; }
+    const tom = M.pc($('drone-tom').value);
+    const graus = [0, 7, 9, 5].map((g) => (tom + g) % 12);
+    let i = 0;
+    const tocar = () => {
+      const raiz = 48 + graus[i % 4];
+      [0, 4, 7].forEach((iv, k) => corda(raiz + iv, k * 0.06, 0.35));
+      i++;
+    };
+    tocar();
+    backingTimer = setInterval(tocar, 60000 / Number($('metro-bpm').value) * 4);
+  };
+  $('estudio-parar').onclick = () => {
+    if (droneOsc) { droneOsc.stop(); droneOsc = null; }
+    if (backingTimer) { clearInterval(backingTimer); backingTimer = null; }
+    parar();
+  };
+  $('ex-troca').onclick = () => {
+    $('ex-texto').textContent = 'Ligue o metrônomo e troque C ↔ G a cada compasso, sem parar a mão direita.';
+    if (!metroTimer) $('metro-play').click();
+  };
+  $('ex-arpejo').onclick = () => {
+    $('ex-texto').textContent = 'Arpejando as tríades do campo de Dó: C, Dm, Em, F, G, Am, B°...';
+    [48, 50, 52, 53, 55, 57, 59].forEach((raiz, i) => {
+      [0, 4, 7].forEach((iv, k) => corda(raiz + (iv === 4 && [50, 52, 57, 59].includes(raiz) ? 3 : iv), i * 0.9 + k * 0.3, 0.4));
+    });
+  };
+
 })();

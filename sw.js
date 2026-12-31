@@ -1,4 +1,4 @@
-const CACHE = 'afinador-v46';
+const CACHE = 'afinador-v49';
 const ARQUIVOS = ['./', './index.html', './estilo.css', './musica.js', './app.js', './acordes-db.js', './harmonia.js', './harmonia.css', './manifest.json', './icone.svg'];
 
 self.addEventListener('install', (e) => {
