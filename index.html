@@ -6,24 +6,46 @@
   <meta name="theme-color" content="#121212">
   <title>Afinador de Violão</title>
   <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="harmonia.css">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icone.svg">
 </head>
 <body>
-  <h1>Afinador de Violão</h1>
+  <header><h1>🎸 Afinador &amp; Estudo <span id="versao-app">v46</span></h1></header>
   <nav id="tabs">
-    <button class="tab active" data-tab="afinador">Afinador</button>
-    <button class="tab" data-tab="escala">Escalas/CAGED</button>
-    <button class="tab" data-tab="acorde">Acordes</button>
-    <button class="tab" data-tab="campo">Campo Harmônico</button>
+    <button class="tab active" data-tab="afinador"><span>🎸</span>Afinador</button>
+    <button class="tab" data-tab="escala"><span>🎵</span>Escalas</button>
+    <button class="tab" data-tab="acorde"><span>🎼</span>Acordes</button>
+    <button class="tab" data-tab="campo"><span>🎶</span>Harmonia</button>
+    <button class="tab" data-tab="descobrir"><span>🔍</span>Descobrir</button>
   </nav>
 
   <section id="tab-afinador" class="panel visible">
-    <button id="btn-micro" class="btn primary">Ligar microfone</button>
+    <div class="afinador-topo">
+      <label>Instrumento <select id="instrumento">
+        <option value="violao">Violão</option>
+        <option value="viola">Viola caipira</option>
+        <option value="cavaquinho">Cavaquinho</option>
+        <option value="cromatico">Cromático</option>
+      </select></label>
+      <label>Afinação <select id="afinacao"></select></label>
+      <button id="btn-micro" class="btn primary">Ligar microfone</button>
+    </div>
+    <div id="headstock-afinador"></div>
     <p id="mic-status" role="status"></p>
-    <div id="nota">—</div>
-    <div class="medidor"><span id="needle"></span></div>
-    <div class="escala-medidor"><span>Baixo</span><span>Afinado</span><span>Alto</span></div>
+    <div class="cartao">
+      <svg id="arco" viewBox="0 0 300 130">
+        <path d="M30 115 A125 125 0 0 1 270 115" fill="none" stroke="#2a3a4a" stroke-width="10" stroke-linecap="round"/>
+        <path d="M138 22 A125 125 0 0 1 162 22" fill="none" stroke="#2ecc71" stroke-width="10"/>
+        <line id="agulha" x1="150" y1="115" x2="150" y2="30" stroke="#00e5ff" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="150" cy="115" r="7" fill="#00e5ff"/>
+        <text x="34" y="128" class="num">−50</text>
+        <text x="150" y="16" class="num">0</text>
+        <text x="266" y="128" class="num">+50</text>
+      </svg>
+      <div id="nota">—</div>
+      <div id="estado-afinacao"></div>
+    </div>
     <p id="hz">Toque uma corda</p>
     <p id="cents"></p>
     <div id="referencias"></div>
@@ -39,6 +61,16 @@
       <option value="blues">Blues</option>
     </select></label>
     <div id="caged"></div>
+    <div><button id="zoom-menos" class="btn">−</button><button id="zoom-mais" class="btn">+</button></div>
+    <div id="titulo-escala"></div>
+    <button id="btn-dueto" class="btn">🎼 Escala duetada</button>
+    <div id="painel-dueto" hidden>
+      <label>Par de cordas <select id="par-dueto"></select></label>
+      <button id="dueto-tercas" class="btn primary">▶ Terças</button>
+      <button id="dueto-sextas" class="btn primary">▶ Sextas</button>
+      <button id="limpar-dueto" class="btn">🧹 Limpar</button>
+      <label>Velocidade <input id="vel-dueto" type="range" min="40" max="160" value="80"> <span id="vel-dueto-num">80 bpm</span></label>
+    </div>
     <div id="braco"></div>
     <p id="lista-notas"></p>
     <div id="penta"></div>
@@ -67,30 +99,191 @@
   </section>
 
   <section id="tab-acorde" class="panel">
+    <div class="cartao">
+      <input id="busca-acorde" type="text" placeholder="Digite o acorde: Bm7, F#m, sol maior...">
+      <button id="btn-busca" class="btn primary">Buscar</button>
+      <p id="busca-erro"></p>
+    </div>
     <label>Tônica <select id="tonica-acorde"></select></label>
     <label>Tipo <select id="tipo-acorde"></select></label>
+    <button id="btn-caged-acordes" class="btn">Aplicar sistema CAGED</button>
     <p id="info-acorde"></p>
     <div id="diagramas"></div>
+    <div id="braco-acorde"></div>
+  </section>
+
+  <section id="tab-descobrir" class="panel">
+    <h2>🔍 Que acorde é esse?</h2>
+    <p>Monte no braço o acorde do jeito que você faz — clique nas casas
+    para marcar os dedos, clique de novo para tirar. No fim do braço,
+    clique no × para abafar ou soltar a corda. Para pestana, toque em Pestana: a barrinha aparece e você arrasta para a casa certa, puxando as pontas para pegar mais ou menos cordas.</p>
+    <div id="montador"></div>
+    <p id="nome-montado"></p>
+    <button id="ouvir-montado" class="btn primary">▶ Ouvir</button>
+    <button id="btn-pestana" class="btn">Pestana</button>
+    <button id="limpar-montado" class="btn">Limpar</button>
   </section>
 
   <section id="tab-campo" class="panel">
-    <label>Tônica <select id="tonica-campo"></select></label>
-    <label>Modo <select id="modo-campo">
-      <option value="maior">Maior</option>
-      <option value="natural">Menor natural</option>
-      <option value="harmonica">Menor harmônica</option>
-      <option value="melodica">Menor melódica</option>
-    </select></label>
-    <table>
-      <thead><tr><th>Grau</th><th>Acorde</th><th>Tipo</th><th>Função</th></tr></thead>
-      <tbody id="campo-corpo"></tbody>
-    </table>
-    <div id="campo-diagrama"></div>
-    <h2>Progressões</h2>
-    <div id="progressoes"></div>
-  </section>
+
+  <div class="container">
+    <div class="header">
+      <div class="title-group">
+        <h1>Estudo de Harmonia & CAGED</h1>
+        <p>5 formas CAGED por acorde, numeração dos dedos (1–4), seta ↑ para pestanas e laboratório de progressões.</p>
+      </div>
+
+      <div class="controls">
+        <select id="h-select-tonic" aria-label="Tônica"></select>
+        <select id="h-select-mode" aria-label="Modo">
+          <option value="major">Maior</option>
+          <option value="minor">Menor natural</option>
+          <option value="harmonicMinor">Menor harmônica</option>
+          <option value="melodicMinor">Menor melódica</option>
+        </select>
+
+        <div class="toggle-group">
+          <button id="h-btn-triad" class="active">Tríades</button>
+          <button id="h-btn-tetrad">Tétrades</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="legend">
+      <span class="legend-item"><span class="dot tonica"></span> Tônica (repouso)</span>
+      <span class="legend-item"><span class="dot sub"></span> Subdominante (movimento)</span>
+      <span class="legend-item"><span class="dot dom"></span> Dominante (tensão)</span>
+    </div>
+
+    <div class="harmony-grid" id="h-harmony-grid"></div>
+
+    <button id="btn-lab" class="btn primary">🎼 Laboratório de Progressões</button>
+    <section class="prog-section" id="prog-section" hidden>
+      <div class="prog-header">
+        <h2 class="section-title">Laboratório de Progressões</h2>
+        <div class="prog-toolbar">
+          <div class="filter-pills" id="h-filter-pills">
+            <button class="filter-pill active" data-filter="all">Todas</button>
+            <button class="filter-pill" data-filter="Pop/Rock">Pop/Rock</button>
+            <button class="filter-pill" data-filter="Jazz/MPB">Jazz/MPB</button>
+            <button class="filter-pill" data-filter="Clássico">Clássico</button>
+          </div>
+
+          <label class="mini-control">
+            <span>BPM</span>
+            <input type="range" id="h-bpm-slider" min="60" max="140" value="95" />
+            <strong id="h-bpm-value">95</strong>
+          </label>
+
+          <select id="h-play-style" aria-label="Estilo de execução">
+            <option value="strum">Batida (Strum)</option>
+            <option value="arpeggio">Arpejo</option>
+          </select>
+
+          <button class="action-btn active" id="h-btn-loop" title="Repetir progressão">Loop: ON</button>
+        </div>
+      </div>
+
+      <div class="live-strip">
+        <div class="live-steps" id="h-live-steps">
+          <span style="color:#7ea0b8;">Selecione uma progressão para acompanhar o compasso.</span>
+        </div>
+        <div id="h-live-status" style="color:#7bf4ff;font-weight:600;">Pronto</div>
+      </div>
+
+      <div class="progressions-grid" id="h-progressions-grid"></div>
+
+      <div class="custom-builder">
+        <div class="builder-left">
+          <span class="builder-label">Montar progressão:</span>
+          <div id="h-degree-buttons" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span id="h-custom-seq-preview" class="tab-pill">Vazia</span>
+          <button class="action-btn" id="h-btn-play-custom">▶ Tocar minha</button>
+          <button class="action-btn" id="h-btn-clear-custom">Limpar</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="fretboard-panel">
+      <div class="fretboard-meta">
+        <div class="active-chord-info">
+          <span class="active-chord-title" id="h-active-chord-title">C</span>
+          <span class="tab-pill" id="h-active-chord-tab">Cordas: x 3 2 0 1 0</span>
+          <span class="shape-badge" id="h-shape-badge">Modelo C · Aberta · 1/5</span>
+          <div class="caged-pills" id="h-caged-pills" title="Escolher forma CAGED"></div>
+        </div>
+        <div class="mini-actions">
+          <button class="action-btn" id="h-btn-strum-again">▶ Repetir acorde</button>
+          <button class="action-btn" id="h-btn-stop">■ Parar</button>
+        </div>
+      </div>
+
+      <div class="board-viewport">
+        <svg id="h-fretboard" viewBox="0 0 1240 320" aria-label="Braço do violão com 15 trastes">
+          <defs>
+            <linearGradient id="hwoodGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#4e2a1b" />
+              <stop offset="35%" stop-color="#6b3d27" />
+              <stop offset="70%" stop-color="#4d2819" />
+              <stop offset="100%" stop-color="#32180e" />
+            </linearGradient>
+            <linearGradient id="hhsWoodGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#3d1e12" />
+              <stop offset="50%" stop-color="#6b3c26" />
+              <stop offset="100%" stop-color="#2b140b" />
+            </linearGradient>
+            <linearGradient id="hnutGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#cfc1a8" />
+              <stop offset="50%" stop-color="#f3ebd9" />
+              <stop offset="100%" stop-color="#d8ccb5" />
+            </linearGradient>
+            <radialGradient id="hpegGrad" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#f7f9fb" />
+              <stop offset="60%" stop-color="#9ca9b5" />
+              <stop offset="100%" stop-color="#4f5a64" />
+            </radialGradient>
+            <radialGradient id="hpostGrad" cx="35%" cy="30%" r="70%">
+              <stop offset="0%" stop-color="#f5f8fb" />
+              <stop offset="55%" stop-color="#8e9ba6" />
+              <stop offset="100%" stop-color="#3c454d" />
+            </radialGradient>
+            <filter id="hglowCyan" x="-120%" y="-120%" width="340%" height="340%">
+              <feGaussianBlur stdDeviation="8" result="blur1" />
+              <feMerge><feMergeNode in="blur1" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+            <filter id="hglowAmber" x="-120%" y="-120%" width="340%" height="340%">
+              <feGaussianBlur stdDeviation="7" result="blur1" />
+              <feMerge><feMergeNode in="blur1" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+          </defs>
+
+          <g id="h-layer-headstock"></g>
+          <g id="h-layer-board"></g>
+          <g id="h-layer-inlays"></g>
+          <g id="h-layer-frets"></g>
+          <g id="h-layer-strings"></g>
+          <g id="h-layer-barre"></g>
+          <g id="h-layer-notes"></g>
+        </svg>
+      </div>
+
+      <div class="fretboard-footer">
+        <div class="footer-left-controls">
+          <button class="alt-shape-btn" id="h-btn-alt-shape">⇄ Outra forma (CAGED)</button>
+          <button class="action-btn" id="h-btn-label-mode">Exibir: Dedos (1–4)</button>
+        </div>
+        <span class="barre-hint">Ciano = Tônica · Âmbar = Notas do acorde · Seta ↑ = Pestana (dedo 1)</span>
+      </div>
+    </section>
+  </div>
+
+    </section>
 
   <script src="musica.js"></script>
+  <script src="acordes-db.js"></script>
   <script src="app.js"></script>
+  <script src="harmonia.js"></script>
 </body>
 </html>

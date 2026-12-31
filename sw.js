@@ -1,5 +1,5 @@
-const CACHE = 'afinador-v2';
-const ARQUIVOS = ['./', './index.html', './estilo.css', './musica.js', './app.js', './manifest.json', './icone.svg'];
+const CACHE = 'afinador-v46';
+const ARQUIVOS = ['./', './index.html', './estilo.css', './musica.js', './app.js', './acordes-db.js', './harmonia.js', './harmonia.css', './manifest.json', './icone.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));

@@ -19,23 +19,34 @@
     m7: { sufixo: 'm7', int: [0, 3, 7, 10] },
     m7b5: { sufixo: 'm7(b5)', int: [0, 3, 6, 10] },
     dim: { sufixo: 'dim', int: [0, 3, 6] },
+    dim7: { sufixo: 'dim7', int: [0, 3, 6, 9] },
     aug: { sufixo: 'aug', int: [0, 4, 8] },
     sus2: { sufixo: 'sus2', int: [0, 2, 7] },
     sus4: { sufixo: 'sus4', int: [0, 5, 7] },
     add9: { sufixo: 'add9', int: [0, 4, 7, 14] },
     '6': { sufixo: '6', int: [0, 4, 7, 9] },
     m6: { sufixo: 'm6', int: [0, 3, 7, 9] },
-    '9': { sufixo: '9', int: [0, 4, 7, 10, 14] }
+    '9': { sufixo: '9', int: [0, 4, 7, 10, 14] },
+    '5+': { sufixo: '5+', int: [0, 4, 8] },
+    'm5+': { sufixo: 'm5+', int: [0, 3, 8] },
+    'm7+': { sufixo: 'm(maj7)', int: [0, 3, 7, 11] }
   };
   const INTERVALOS = { 0: '1', 2: '2', 3: 'b3', 4: '3', 5: '4', 6: 'b5', 7: '5', 8: '#5', 9: '6', 10: 'b7', 11: '7', 14: '9' };
   const LETRAS = 'CDEFGAB';
   const BASE = [0, 2, 4, 5, 7, 9, 11];
   const PREFERIDAS = {
-    'C maior': [-1, 3, 2, 0, 1, 0],
-    'G maior': [3, 2, 0, 0, 0, 3],
-    'A menor': [-1, 0, 2, 2, 1, 0],
-    'F maior': [1, 3, 3, 2, 1, 1],
-    'B m7b5': [-1, 2, 3, 2, 3, -1]
+    'C maior': [-1, 3, 2, 0, 1, 0], 'G maior': [3, 2, 0, 0, 0, 3],
+    'D maior': [-1, -1, 0, 2, 3, 2], 'A maior': [-1, 0, 2, 2, 2, 0],
+    'E maior': [0, 2, 2, 1, 0, 0], 'F maior': [1, 3, 3, 2, 1, 1],
+    'A menor': [-1, 0, 2, 2, 1, 0], 'E menor': [0, 2, 2, 0, 0, 0],
+    'D menor': [-1, -1, 0, 2, 3, 1], 'B menor': [-1, 2, 4, 4, 3, 2],
+    'G 7': [3, 2, 0, 0, 0, 1], 'C 7': [-1, 3, 2, 3, 1, 0],
+    'D 7': [-1, -1, 0, 2, 1, 2], 'A 7': [-1, 0, 2, 0, 2, 0],
+    'E 7': [0, 2, 0, 1, 0, 0], 'B 7': [-1, 2, 1, 2, 0, 2],
+    'C maj7': [-1, 3, 2, 0, 0, 0], 'G maj7': [3, 2, 0, 0, 0, 2],
+    'A m7': [-1, 0, 2, 0, 1, 0], 'E m7': [0, 2, 0, 0, 0, 0],
+    'D m7': [-1, -1, 0, 2, 1, 1], 'B m7b5': [-1, 2, 3, 2, 3, -1],
+    'C dim7': [-1, 3, 1, 2, 1, 2]
   };
 
   const mod = (n) => ((n % 12) + 12) % 12;
@@ -141,7 +152,8 @@
       if (soando.length < 4 && !(soando.length === 3 && todas.length === 3)) return;
       if (soando[soando.length - 1].c - soando[0].c !== soando.length - 1) return;
       const notas = soando.map((x) => mod(CORDAS[x.c] + x.f));
-      if (notas[0] !== raizPc || !exigidas.every((x) => notas.includes(x))) return;
+      const inversaoOk = ['dim', 'dim7', 'm7b5', 'aug'].includes(tipo);
+      if ((!inversaoOk && notas[0] !== raizPc) || !exigidas.every((x) => notas.includes(x))) return;
       const presas = casas.filter((f) => f > 0);
       const menorCasa = presas.length ? Math.min(...presas) : 0;
       if (presas.length && Math.max(...presas) - menorCasa > 3) return;
@@ -171,14 +183,45 @@
     const lista = [];
     const pref = PREFERIDAS[chave] && achadas.get(PREFERIDAS[chave].join());
     if (pref) lista.push(pref);
+    if (tipo === 'dim7') {
+      // Tres padroes classicos da tabela de diminutos, tonica no baixo
+      const padroes = [];
+      const baixo = (r) => { while (r > 7) r -= 3; return r; };
+      const r5 = baixo(mod(raizPc - 9) + 3);
+      const r6 = baixo(mod(raizPc - 4) + 3);
+      const r4 = baixo(mod(raizPc - 2) + 3);
+      padroes.push([-1, r5, r5 + 1, r5 - 1, r5 + 1, r5 - 1]);
+      padroes.push([r6, r6 + 1, r6 + 2, r6, r6 + 2, r6]);
+      padroes.push([-1, -1, r4, r4 - 2, r4, r4 - 2]);
+      for (const casas of padroes) {
+        let v = achadas.get(casas.join());
+        if (!v) {
+          const presas = casas.filter((f) => f > 0);
+          v = { casas: casas.slice(), dedo: casas.map((f) => f > 0 ? 1 : 0),
+            pestana: null, forma: null, casaBase: Math.min(...presas), pontos: 0 };
+          const ordemDedos = casas.map((f, c) => ({ f, c })).filter((x) => x.f > 0)
+            .sort((a, b) => a.f - b.f || a.c - b.c);
+          let d = 1;
+          ordemDedos.forEach((x, i) => {
+            if (i && x.f !== ordemDedos[i - 1].f) d = Math.min(4, d + 1);
+            v.dedo[x.c] = d;
+          });
+        }
+        if (!lista.some((x) => x.casas.join() === casas.join())) lista.push(v);
+      }
+    }
     for (const nome of ['C', 'A', 'G', 'E', 'D']) {
       const v = ordem.find((x) => x.forma === nome);
       if (v && !lista.some((x) => x.forma === nome)) lista.push(v);
     }
     for (const v of ordem) {
-      if (lista.length >= 3) break;
+      if (lista.length >= 6) break;
       if (!lista.includes(v)) lista.push(v);
     }
+    const resto = lista.slice(pref ? 1 : 0);
+    if (tipo !== 'dim7') resto.sort((a, b) => a.casaBase - b.casaBase);
+    lista.length = pref ? 1 : 0;
+    lista.push(...resto);
     cache[chave] = lista;
     return lista;
   }

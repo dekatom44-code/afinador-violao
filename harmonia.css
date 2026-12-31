@@ -1,0 +1,300 @@
+
+    * { box-sizing: border-box; }
+#tab-campo .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+#tab-campo .title-group h1 { margin: 0; font-size: 22px; letter-spacing: -0.2px; }
+#tab-campo .title-group p { margin: 4px 0 0; font-size: 13px; color: #7ea0b8; }
+#tab-campo .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    select, input[type="range"] {
+      background: rgba(14, 34, 52, 0.92);
+      color: #e6f2fa;
+      border: 1px solid rgba(110, 215, 255, 0.24);
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      outline: none;
+    }
+    select:focus { border-color: #38e8ff; }
+#tab-campo .toggle-group {
+      display: inline-flex;
+      background: rgba(14, 34, 52, 0.85);
+      border: 1px solid rgba(110, 215, 255, 0.22);
+      border-radius: 10px;
+      padding: 3px;
+    }
+#tab-campo .toggle-group button {
+      border: none;
+      background: transparent;
+      color: #8eb2cc;
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+#tab-campo .toggle-group button.active {
+      background: rgba(56, 232, 255, 0.18);
+      color: #7bf4ff;
+      box-shadow: 0 0 12px rgba(56, 232, 255, 0.2);
+    }
+#tab-campo .legend {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: #9ec5df;
+    }
+#tab-campo .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+#tab-campo .dot { width: 9px; height: 9px; border-radius: 50%; }
+#tab-campo .dot.tonica { background: #38e8ff; box-shadow: 0 0 8px #38e8ff; }
+#tab-campo .dot.sub { background: #ffb04d; box-shadow: 0 0 8px #ffb04d; }
+#tab-campo .dot.dom { background: #ff6b6b; box-shadow: 0 0 8px #ff6b6b; }
+#tab-campo .harmony-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+#tab-campo .chord-card {
+      padding: 15px 13px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(16, 38, 58, 0.92), rgba(8, 21, 33, 0.96));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+#tab-campo .chord-card:hover { transform: translateY(-3px); }
+#tab-campo .chord-card[data-func="Tônica"] { border-top: 3px solid #38e8ff; }
+#tab-campo .chord-card[data-func="Subdominante"] { border-top: 3px solid #ffb04d; }
+#tab-campo .chord-card[data-func="Dominante"] { border-top: 3px solid #ff6b6b; }
+#tab-campo .chord-card.playing[data-func="Tônica"],
+    .chord-card.selected[data-func="Tônica"] { border-color: #38e8ff; box-shadow: 0 0 24px rgba(56, 232, 255, 0.3); }
+#tab-campo .chord-card.playing[data-func="Subdominante"],
+    .chord-card.selected[data-func="Subdominante"] { border-color: #ffb04d; box-shadow: 0 0 24px rgba(255, 176, 77, 0.3); }
+#tab-campo .chord-card.playing[data-func="Dominante"],
+    .chord-card.selected[data-func="Dominante"] { border-color: #ff6b6b; box-shadow: 0 0 24px rgba(255, 107, 107, 0.3); }
+#tab-campo .card-top { display: flex; justify-content: space-between; align-items: center; }
+#tab-campo .degree { font-size: 13px; font-weight: 700; color: #8eb2cc; }
+#tab-campo .func-tag { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); color: #cfe4f2; }
+#tab-campo .chord-name { font-size: 25px; font-weight: 800; color: #ffffff; letter-spacing: -0.5px; }
+#tab-campo .chord-notes { font-size: 11px; color: #90b4ce; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+#tab-campo .card-footer { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #6d90a8; }
+#tab-campo .play-mini {
+      width: 26px; height: 26px; border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e6f2fa; display: grid; place-items: center; font-size: 10px;
+    }
+
+    /* Seção enriquecida de Progressões */
+#tab-campo .prog-section {
+      padding: 18px 20px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(14, 34, 52, 0.88), rgba(7, 19, 31, 0.96));
+      border: 1px solid rgba(110, 215, 255, 0.16);
+      margin-bottom: 24px;
+    }
+#tab-campo .prog-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+#tab-campo .section-title { font-size: 16px; font-weight: 700; margin: 0; color: #e6f3fc; }
+#tab-campo .prog-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+#tab-campo .filter-pills {
+      display: inline-flex;
+      gap: 4px;
+      background: rgba(6, 16, 26, 0.7);
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid rgba(158, 197, 223, 0.14);
+    }
+#tab-campo .filter-pill {
+      border: none;
+      background: transparent;
+      color: #8eb2cc;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+#tab-campo .filter-pill.active {
+      background: rgba(56, 232, 255, 0.18);
+      color: #7bf4ff;
+      font-weight: 600;
+    }
+#tab-campo .mini-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: #9ec5df;
+      background: rgba(6, 16, 26, 0.65);
+      border: 1px solid rgba(158, 197, 223, 0.16);
+      padding: 5px 10px;
+      border-radius: 10px;
+    }
+#tab-campo .mini-control input[type="range"] { width: 78px; padding: 0; accent-color: #38e8ff; }
+#tab-campo .live-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(5, 14, 24, 0.75);
+      border: 1px solid rgba(110, 215, 255, 0.14);
+      margin-bottom: 14px;
+      font-size: 12px;
+    }
+#tab-campo .live-steps { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#tab-campo .step-chip {
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #9ec5df;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+    }
+#tab-campo .step-chip.now {
+      background: rgba(56, 232, 255, 0.22);
+      border-color: #38e8ff;
+      color: #ffffff;
+      font-weight: 700;
+      box-shadow: 0 0 12px rgba(56, 232, 255, 0.35);
+    }
+#tab-campo .step-chip.next { border-style: dashed; border-color: rgba(255, 176, 77, 0.5); color: #ffc576; }
+#tab-campo .progressions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+#tab-campo .prog-card {
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(16, 40, 61, 0.85), rgba(8, 21, 34, 0.96));
+      border: 1px solid rgba(110, 215, 255, 0.14);
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+      cursor: pointer; transition: all 0.15s;
+    }
+#tab-campo .prog-card:hover { border-color: rgba(56, 232, 255, 0.45); transform: translateY(-2px); }
+#tab-campo .prog-card.active { border-color: #38e8ff; box-shadow: 0 0 20px rgba(56, 232, 255, 0.22); }
+#tab-campo .prog-top-row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+#tab-campo .prog-name { font-size: 14px; font-weight: 700; color: #eef7fc; }
+#tab-campo .prog-tag {
+      font-size: 10px; padding: 2px 7px; border-radius: 999px;
+      background: rgba(56, 232, 255, 0.12); color: #7bf4ff;
+    }
+#tab-campo .prog-chords { font-size: 12px; color: #ffc576; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-bottom: 4px; }
+#tab-campo .prog-desc { font-size: 11px; color: #7b9eb5; line-height: 1.35; }
+#tab-campo .prog-play-btn {
+      width: 38px; height: 38px; flex-shrink: 0; border-radius: 50%; border: none;
+      background: radial-gradient(circle at 35% 30%, #7bf4ff, #1ca7c4);
+      color: #04131f; font-size: 13px; cursor: pointer;
+      box-shadow: 0 0 16px rgba(56, 232, 255, 0.35);
+      display: grid; place-items: center;
+    }
+
+    /* Construtor personalizado */
+#tab-campo .custom-builder {
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(6, 16, 26, 0.65);
+      border: 1px dashed rgba(110, 215, 255, 0.25);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+#tab-campo .builder-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#tab-campo .builder-label { font-size: 12px; font-weight: 700; color: #9ec5df; }
+#tab-campo .degree-add-btn {
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid rgba(158, 197, 223, 0.22);
+      background: rgba(255, 255, 255, 0.04);
+      color: #d8e8f5;
+      font-size: 12px;
+      cursor: pointer;
+    }
+#tab-campo .degree-add-btn:hover { border-color: #38e8ff; color: #7bf4ff; }
+
+    /* Painel do Braço */
+#tab-campo .fretboard-panel {
+      padding: 18px 20px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(14, 34, 52, 0.92), rgba(7, 19, 31, 0.98));
+      border: 1px solid rgba(110, 215, 255, 0.18);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+#tab-campo .fretboard-meta {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 10px;
+    }
+#tab-campo .active-chord-info { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#tab-campo .active-chord-title { font-size: 20px; font-weight: 800; color: #ffffff; }
+#tab-campo .tab-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; padding: 4px 10px; border-radius: 8px;
+      background: rgba(56, 232, 255, 0.1); border: 1px solid rgba(56, 232, 255, 0.25); color: #7bf4ff;
+    }
+#tab-campo .shape-badge {
+      font-size: 11px; padding: 4px 10px; border-radius: 999px;
+      background: rgba(255, 176, 77, 0.14); border: 1px solid rgba(255, 176, 77, 0.35); color: #ffc576; font-weight: 600;
+    }
+#tab-campo .caged-pills {
+      display: inline-flex; gap: 4px; background: rgba(7, 19, 31, 0.7);
+      padding: 3px; border-radius: 999px; border: 1px solid rgba(158, 197, 223, 0.16);
+    }
+#tab-campo .caged-pill {
+      width: 26px; height: 24px; border-radius: 999px; border: none;
+      background: transparent; color: #7ea0b8; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+#tab-campo .caged-pill.active { background: #38e8ff; color: #04131f; box-shadow: 0 0 10px rgba(56, 232, 255, 0.45); }
+#tab-campo .mini-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#tab-campo .action-btn {
+      padding: 7px 14px; border-radius: 999px;
+      border: 1px solid rgba(158, 197, 223, 0.24); background: rgba(255, 255, 255, 0.04);
+      color: #d8e8f5; font-size: 12px; cursor: pointer; transition: all 0.15s;
+    }
+#tab-campo .action-btn:hover, .action-btn.active { border-color: #38e8ff; color: #7bf4ff; background: rgba(56, 232, 255, 0.12); }
+#tab-campo .board-viewport { overflow-x: auto; }
+    #tab-campo svg { width: 100%; min-width: 820px; height: auto; display: block; user-select: none; }
+#tab-campo .fretboard-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(158, 197, 223, 0.12);
+      flex-wrap: wrap; gap: 10px;
+    }
+#tab-campo .footer-left-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+#tab-campo .alt-shape-btn {
+      padding: 9px 18px; border-radius: 999px;
+      border: 1px solid rgba(56, 232, 255, 0.45); background: rgba(56, 232, 255, 0.12);
+      color: #7bf4ff; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+#tab-campo .alt-shape-btn:hover { background: rgba(56, 232, 255, 0.22); box-shadow: 0 0 16px rgba(56, 232, 255, 0.25); }
+#tab-campo .barre-hint { font-size: 12px; color: #7ea0b8; }
+  

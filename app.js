@@ -11,7 +11,11 @@
     if (ctx.state === 'suspended') ctx.resume();
     return ctx;
   }
+  let timersDesenho = [];
   function parar() {
+    timersDesenho.forEach(clearTimeout);
+    timersDesenho = [];
+    document.querySelectorAll('#braco .acesa').forEach((el) => el.classList.remove('acesa'));
     tocando.forEach((o) => { try { o.stop(); } catch (e) {} });
     tocando = [];
   }
@@ -80,6 +84,81 @@
     document.querySelectorAll('.panel').forEach((x) => x.classList.toggle('visible', x.id === 'tab-' + b.dataset.tab));
   }));
 
+
+  // Afinador: instrumentos e afinações (midi por corda/par, grave -> agudo)
+  const AFINACOES = {
+    violao: {
+      'Padrão (E A D G B E)': [40, 45, 50, 55, 59, 64],
+      'Meio tom abaixo': [39, 44, 49, 54, 58, 63],
+      'Drop D': [38, 45, 50, 55, 59, 64],
+      'DADGAD': [38, 45, 50, 55, 57, 62],
+      'Open G': [38, 43, 50, 55, 59, 62]
+    },
+    viola: {
+      'Cebolão em Mi (B E G# B E)': [47, 52, 56, 59, 64],
+      'Cebolão em Ré (A D F# A D)': [45, 50, 54, 57, 62],
+      'Rio Abaixo (G D G B D)': [43, 50, 55, 59, 62],
+      'Rio Acima (C E G C E)': [48, 52, 55, 60, 64],
+      'Boiadeira (A E G# B E)': [45, 52, 56, 59, 64],
+      'Natural (A D G B E)': [45, 50, 55, 59, 64]
+    },
+    cavaquinho: {
+      'Padrão (D G B D)': [62, 67, 71, 74],
+      'Mi bemol (Eb Ab C Eb)': [63, 68, 72, 75]
+    },
+    cromatico: { 'Qualquer nota': [] }
+  };
+  let alvosAfinador = AFINACOES.violao['Padrão (E A D G B E)'];
+  function rotuloAlvo(midi, i, total) {
+    const inst = $('instrumento').value;
+    const nome = `${M.NOTAS[midi % 12]}${Math.floor(midi / 12) - 1}`;
+    if (inst === 'viola') {
+      const par = total - i;
+      return par <= 2 ? `${par}º par ${nome} (uníssono)`
+        : `${par}º par ${nome} + ${M.NOTAS[midi % 12]}${Math.floor(midi / 12)} (oitavado)`;
+    }
+    return `${total - i}ª ${nome}`;
+  }
+  function desenharHeadstock(destacada = -1) {
+    const n = alvosAfinador.length;
+    if (!n) { $('headstock-afinador').innerHTML = ''; return; }
+    const lado = Math.ceil(n / 2);
+    let s = '<svg viewBox="0 0 640 190" class="headstock-svg"><defs>'
+      + '<linearGradient id="thhs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d1e12"/><stop offset=".5" stop-color="#6b3c26"/><stop offset="1" stop-color="#2b140b"/></linearGradient>'
+      + '<radialGradient id="thpeg" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#f7f9fb"/><stop offset=".6" stop-color="#9ca9b5"/><stop offset="1" stop-color="#4f5a64"/></radialGradient></defs>';
+    s += '<path d="M120 30 Q300 8 520 26 L540 95 L520 164 Q300 182 120 160 Q70 95 120 30 Z" fill="url(#thhs)" stroke="#1f0d07" stroke-width="3"/>';
+    alvosAfinador.forEach((midi, i) => {
+      const cima = i < lado;
+      const idx = cima ? i : i - lado;
+      const x = 190 + idx * (300 / Math.max(1, lado - 1 || 1));
+      const y = cima ? 58 : 132;
+      const ativo = i === destacada;
+      s += `<ellipse cx="${x}" cy="${cima ? 18 : 172}" rx="24" ry="13" fill="url(#thpeg)" stroke="${ativo ? 'var(--accent)' : '#262e35'}" stroke-width="${ativo ? 4 : 1.8}"/>`;
+      s += `<circle cx="${x}" cy="${y}" r="${ativo ? 15 : 11}" fill="${ativo ? 'var(--accent)' : 'url(#thpeg)'}" stroke="#283037" stroke-width="1.5"/>`;
+      s += `<text x="${x}" y="${y + 4}" fill="${ativo ? '#04222b' : '#d8e8f5'}" font-size="11" font-weight="800" text-anchor="middle">${M.NOTAS[midi % 12]}</text>`;
+    });
+    $('headstock-afinador').innerHTML = s + '</svg>';
+  }
+  function montarAfinador() {
+    const inst = $('instrumento').value;
+    const sel = $('afinacao');
+    const atual = sel.value;
+    sel.replaceChildren(...Object.keys(AFINACOES[inst]).map((k) => new Option(k, k)));
+    if (AFINACOES[inst][atual]) sel.value = atual;
+    alvosAfinador = AFINACOES[inst][sel.value];
+    $('referencias').replaceChildren(...alvosAfinador.map((midi, i) => {
+      const b = document.createElement('button');
+      b.className = 'btn';
+      b.dataset.corda = i;
+      b.textContent = `${rotuloAlvo(midi, i, alvosAfinador.length)} (${M.freqMidi(midi).toFixed(1)} Hz)`;
+      b.onclick = () => { parar(); tom(midi, 0, 3, 'sine', 0.4); };
+      return b;
+    }));
+    desenharHeadstock();
+  }
+  $('instrumento').onchange = montarAfinador;
+  $('afinacao').onchange = montarAfinador;
+
   // Afinador
   let stream = null, fonte = null, timer = null, abrindo = false;
   function desligar() {
@@ -91,21 +170,39 @@
     $('mic-status').textContent = '';
   }
   function mostrar(f) {
-    document.querySelectorAll('[data-corda]').forEach((b) => b.classList.remove('perto'));
+    document.querySelectorAll('#referencias [data-corda]').forEach((b) => b.classList.remove('perto'));
     if (f < 0) {
       $('nota').textContent = '—';
       $('hz').textContent = 'Toque uma corda';
       $('cents').textContent = '';
-      $('needle').style.left = '50%';
+      $('agulha').setAttribute('transform', 'rotate(0 150 115)');
       return;
     }
-    const i = M.infoFreq(f), c = M.cordaProxima(f);
+    const i = M.infoFreq(f);
+    let c = -1, melhor = 1e9;
+    alvosAfinador.forEach((midi, idx) => {
+      const d = Math.abs(1200 * Math.log2(f / M.freqMidi(midi)));
+      if (d < melhor) { melhor = d; c = idx; }
+    });
     const estado = Math.abs(i.cents) <= 5 ? 'Afinado' : i.cents < 0 ? 'Baixo' : 'Alto';
     $('nota').textContent = `${i.nota}${i.oitava} (${M.PT[i.midi % 12]})`;
     $('hz').textContent = f.toFixed(2) + ' Hz';
     $('cents').textContent = `${i.cents >= 0 ? '+' : ''}${i.cents.toFixed(0)} cents: ${estado}`;
-    $('needle').style.left = 50 + Math.max(-50, Math.min(50, i.cents)) + '%';
-    document.querySelector(`[data-corda="${c}"]`).classList.add('perto');
+    $('agulha').setAttribute('transform', `rotate(${Math.max(-50, Math.min(50, i.cents)) * 1.5} 150 115)`);
+    const alvo = c >= 0 ? alvosAfinador[c] : null;
+    const centsAlvo = alvo ? 1200 * Math.log2(f / M.freqMidi(alvo)) : i.cents;
+    const nomeAlvo = alvo ? `${M.NOTAS[alvo % 12]}${Math.floor(alvo / 12) - 1} (${M.PT[alvo % 12]})` : '';
+    if (alvo && Math.abs(centsAlvo) > 50) {
+      $('estado-afinacao').textContent = centsAlvo < 0
+        ? `aperte a tarraxa até virar ${nomeAlvo}` : `afrouxe a tarraxa até virar ${nomeAlvo}`;
+      $('estado-afinacao').className = 'longe';
+    } else {
+      $('estado-afinacao').textContent = Math.abs(centsAlvo) <= 5 ? '✓ AFINADO' : centsAlvo < 0 ? 'baixo — aperte a tarraxa' : 'alto — afrouxe a tarraxa';
+      $('estado-afinacao').className = Math.abs(centsAlvo) <= 5 ? 'ok' : '';
+    }
+    const btn = document.querySelector(`#referencias [data-corda="${c}"]`);
+    if (btn) btn.classList.add('perto');
+    desenharHeadstock(c);
   }
   $('btn-micro').addEventListener('click', async () => {
     if (stream) return desligar();
@@ -137,98 +234,239 @@
     }
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) desligar(); });
-  M.CORDAS.forEach((midi, i) => {
-    const b = document.createElement('button');
-    b.className = 'btn';
-    b.dataset.corda = i;
-    b.textContent = `${M.NOTAS[midi % 12]}${Math.floor(midi / 12) - 1} (${M.freqMidi(midi).toFixed(2)})`;
-    b.onclick = () => { parar(); tom(midi, 0, 3, 'sine', 0.4); };
-    $('referencias').appendChild(b);
-  });
+  montarAfinador();
 
   // Seletores
   const opcoes = (id, lista) => lista.forEach(([v, t]) => $(id).add(new Option(t, v)));
   const tons = M.NOTAS.map((n, i) => [n, `${n} (${M.PT[i]})`]);
   opcoes('tonica-escala', tons);
   opcoes('tonica-acorde', tons);
-  opcoes('tipo-acorde', Object.keys(M.ACORDES).map((k) => [k, M.ACORDES[k].sufixo || (k === 'maior' ? 'maior' : k)]));
+  opcoes('tipo-acorde', Object.keys(M.ACORDES).map((k) => [k, k === 'dim' ? 'tríade diminuta' : k === 'dim7' ? 'diminuto' : M.ACORDES[k].sufixo || (k === 'maior' ? 'maior' : k)]));
 
   // Escalas e CAGED
   let formaSel = null;
   const ROTULOS = ['6ª Mi grave', '5ª Lá', '4ª Ré', '3ª Sol', '2ª Si', '1ª Mi agudo'];
+  let modoDueto = false;
   function braco() {
     const t = $('tonica-escala').value, tipo = $('tipo-escala').value;
     const notas = M.escala(t, tipo);
     const janelas = formaSel === null ? null : M.caged(t, tipo)[formaSel].janelas;
-    const x = (f) => 300 + f * 46, y = (c) => 30 + (5 - c) * 34;
-    let s = '<svg viewBox="0 0 1080 265" width="1080" height="265">'
-      + '<defs><linearGradient id="madeira" x1="0" y1="0" x2="0" y2="1">'
-      + '<stop offset="0" stop-color="#5a3d22"/><stop offset="0.5" stop-color="#3e2a16"/>'
-      + '<stop offset="1" stop-color="#2c1d0f"/></linearGradient>'
-      + '<linearGradient id="bracoMadeira" x1="0" y1="0" x2="0" y2="1">'
-      + '<stop offset="0" stop-color="#4a3220"/><stop offset="1" stop-color="#33200f"/>'
-      + '</linearGradient></defs>'
-      + `<rect x="282" y="${y(5) - 14}" width="${x(15) + 23 - 282}" height="${y(0) - y(5) + 28}" rx="6" fill="url(#bracoMadeira)"/>`;
-    // Headstock (mão do violão) à esquerda da pestana
-    s += '<path d="M280 18 L205 30 L178 70 L178 150 L205 192 L280 202 Z" fill="url(#madeira)" stroke="#7a5a33" stroke-width="2"/>';
-    s += '<text x="228" y="115" class="num">mão do</text><text x="228" y="130" class="num">violão</text>';
-    for (let f = 0; f <= 15; f++) {
-      s += `<line x1="${x(f) + 23}" y1="${y(5) - 8}" x2="${x(f) + 23}" y2="${y(0) + 8}" stroke="#777" stroke-width="${f ? 1 : 6}"/>`;
-      s += `<text x="${x(f)}" y="238" class="num">${f}</text>`;
-      if ([3, 5, 7, 9, 15].includes(f)) s += `<circle cx="${x(f)}" cy="${y(2) - 17}" r="5" fill="#444"/>`;
-      if (f === 12) s += `<circle cx="${x(f)}" cy="${y(4) - 17}" r="5" fill="#444"/><circle cx="${x(f)}" cy="${y(1) - 17}" r="5" fill="#444"/>`;
+    // Geometria do modelo aprovado (headstock 3+3, trastes temperados)
+    const NUT = 318, LARG = 842, BY = 92, ALT = 136, CASAS = 15;
+    const ratios = [0];
+    for (let i = 1; i <= CASAS; i++) ratios.push(1 - Math.pow(2, -i / 12));
+    const fx = ratios.map((r) => NUT + (r / ratios[CASAS]) * LARG);
+    const cx = (f) => f === 0 ? NUT - 20 : (fx[f - 1] + fx[f]) / 2;
+    const sy = (c) => BY + 16 + c * (ALT - 32) / 5; // c=0: 6a corda (grave) em cima
+    let s = '<svg viewBox="0 0 1200 320" width="1200" height="320"><defs>'
+      + '<linearGradient id="woodGrad" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0" stop-color="#4e2a1b"/><stop offset=".28" stop-color="#6b3d27"/>'
+      + '<stop offset=".52" stop-color="#5a311f"/><stop offset=".78" stop-color="#4d2819"/>'
+      + '<stop offset="1" stop-color="#32180e"/></linearGradient>'
+      + '<linearGradient id="hsWoodGrad" x1="0" y1="0" x2="1" y2="1">'
+      + '<stop offset="0" stop-color="#3d1e12"/><stop offset=".35" stop-color="#6b3c26"/>'
+      + '<stop offset=".7" stop-color="#4f2918"/><stop offset="1" stop-color="#2b140b"/></linearGradient>'
+      + '<linearGradient id="nutGrad" x1="0" y1="0" x2="1" y2="0">'
+      + '<stop offset="0" stop-color="#cfc1a8"/><stop offset=".5" stop-color="#f3ebd9"/>'
+      + '<stop offset="1" stop-color="#d8ccb5"/></linearGradient>'
+      + '<radialGradient id="pegGrad" cx=".35" cy=".3" r=".7">'
+      + '<stop offset="0" stop-color="#f7f9fb"/><stop offset=".6" stop-color="#9ca9b5"/>'
+      + '<stop offset="1" stop-color="#4f5a64"/></radialGradient>'
+      + '<radialGradient id="postGrad" cx=".35" cy=".3" r=".7">'
+      + '<stop offset="0" stop-color="#f5f8fb"/><stop offset=".55" stop-color="#8e9ba6"/>'
+      + '<stop offset="1" stop-color="#3c454d"/></radialGradient>'
+      + '<filter id="glowCyan" x="-120%" y="-120%" width="340%" height="340%">'
+      + '<feGaussianBlur stdDeviation="8" result="b1"/><feGaussianBlur stdDeviation="3" in="SourceGraphic" result="b2"/>'
+      + '<feMerge><feMergeNode in="b1"/><feMergeNode in="b2"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+      + '<filter id="glowAmber" x="-120%" y="-120%" width="340%" height="340%">'
+      + '<feGaussianBlur stdDeviation="7" result="b1"/><feGaussianBlur stdDeviation="3" in="SourceGraphic" result="b2"/>'
+      + '<feMerge><feMergeNode in="b1"/><feMergeNode in="b2"/><feMergeNode in="SourceGraphic"/></feMerge></filter>'
+      + '</defs>';
+    const pegXs = [135, 203, 271];
+    pegXs.forEach((x) => {
+      s += `<rect x="${x - 5}" y="54" width="10" height="${BY - 52}" rx="2" fill="#69737d"/>`;
+      s += `<rect x="${x - 5}" y="${BY + ALT - 2}" width="10" height="${268 - BY - ALT}" rx="2" fill="#69737d"/>`;
+      [52, 268].forEach((cy) => {
+        s += `<ellipse cx="${x}" cy="${cy + 3}" rx="23" ry="13.5" fill="rgba(0,0,0,.45)"/>`
+          + `<ellipse cx="${x}" cy="${cy}" rx="23" ry="13.5" fill="url(#pegGrad)" stroke="#262e35" stroke-width="1.8"/>`
+          + `<ellipse cx="${x - 5}" cy="${cy - 4}" rx="9" ry="3.5" fill="#fff" opacity=".45"/>`;
+      });
+    });
+    const hs = `M68 86 C58 106 52 132 52 160 C52 188 58 214 68 234 Q92 226 130 230 `
+      + `Q225 236 282 228 Q304 226 ${NUT} ${BY + ALT} L${NUT} ${BY} `
+      + `Q304 ${BY - 2} 282 ${BY - 4} Q225 ${BY - 12} 130 ${BY - 6} Q92 ${BY - 2} 68 86 Z`;
+    s += `<path d="${hs}" fill="url(#hsWoodGrad)" stroke="#1f0d07" stroke-width="3.2"/>`;
+    pegXs.forEach((x) => {
+      [BY + 26, BY + ALT - 26].forEach((py) => {
+        s += `<circle cx="${x + 2}" cy="${py + 3}" r="12.5" fill="rgba(0,0,0,.45)"/>`
+          + `<circle cx="${x}" cy="${py}" r="12" fill="#4b535c" stroke="#181d22" stroke-width="1.5"/>`
+          + `<circle cx="${x}" cy="${py}" r="8.8" fill="url(#postGrad)" stroke="#283037" stroke-width="1.2"/>`
+          + `<circle cx="${x}" cy="${py}" r="4.2" fill="#c6cfd8" stroke="#3b434b" stroke-width=".9"/>`
+          + `<circle cx="${x}" cy="${py}" r="1.7" fill="#1f252b"/>`;
+      });
+    });
+    s += `<rect x="${NUT}" y="${BY}" width="${LARG}" height="${ALT}" fill="url(#woodGrad)" stroke="#26130c" stroke-width="3"/>`;
+    s += `<rect x="${NUT - 6}" y="${BY - 2}" width="12" height="${ALT + 4}" rx="2" fill="url(#nutGrad)" stroke="#5c4f3d"/>`;
+    [3, 5, 7, 9, 15].forEach((f) => {
+      s += `<circle cx="${cx(f)}" cy="${BY + ALT / 2}" r="6.5" fill="rgba(235,225,205,.55)"/>`;
+    });
+    [0.28, 0.72].forEach((k) => {
+      s += `<circle cx="${cx(12)}" cy="${BY + ALT * k}" r="6.5" fill="rgba(235,225,205,.55)"/>`;
+    });
+    for (let f = 1; f <= CASAS; f++) {
+      s += `<line x1="${fx[f] + 2}" y1="${BY}" x2="${fx[f] + 2}" y2="${BY + ALT}" stroke="rgba(0,0,0,.45)" stroke-width="2.5"/>`
+        + `<line x1="${fx[f]}" y1="${BY}" x2="${fx[f]}" y2="${BY + ALT}" stroke="#d8e1e8" stroke-width="3.2" opacity=".92"/>`
+        + `<text x="${cx(f)}" y="${BY + ALT + 24}" class="num">${f}</text>`;
     }
-    s += `<text x="${x(0)}" y="258" class="num">pestana</text>`;
+    s += `<text x="${NUT}" y="${BY + ALT + 24}" class="num">0</text>`
+      + `<text x="${NUT}" y="${BY + ALT + 44}" class="num">pestana</text>`;
+    const pegMap = [
+      { x: pegXs[2], y: BY + 26 }, { x: pegXs[1], y: BY + 26 }, { x: pegXs[0], y: BY + 26 },
+      { x: pegXs[0], y: BY + ALT - 26 }, { x: pegXs[1], y: BY + ALT - 26 }, { x: pegXs[2], y: BY + ALT - 26 }
+    ];
     M.CORDAS.forEach((aberta, c) => {
-      s += `<text x="168" y="${y(c) + 4}" class="rotulo">${ROTULOS[c]}</text>`;
-      s += `<line x1="185" y1="${y(c)}" x2="${x(15) + 23}" y2="${y(c)}" stroke="#bbb" stroke-width="${(6 - c) * 0.9}"/>`;
-      for (let f = 0; f <= 15; f++) {
+      const y = sy(c), w = 3.6 - c * 0.44, cor = c < 3 ? '#e0a96d' : '#dce5ee';
+      s += `<text x="44" y="${y + 4}" class="rotulo">${ROTULOS[c]}</text>`;
+      s += `<line x1="${pegMap[c].x}" y1="${pegMap[c].y}" x2="${NUT}" y2="${y}" stroke="${cor}" stroke-width="${w}" opacity=".95"/>`
+        + `<line x1="${NUT}" y1="${y + 2.6}" x2="${NUT + LARG}" y2="${y + 2.6}" stroke="rgba(0,0,0,.48)" stroke-width="${w + 0.6}"/>`
+        + `<line x1="${NUT}" y1="${y}" x2="${NUT + LARG}" y2="${y}" stroke="${cor}" stroke-width="${w}"/>`;
+      for (let f = 0; f <= CASAS; f++) {
         const midi = aberta + f, n = midi % 12;
-        const on = notas.includes(n) && (!janelas || janelas.some(([a, b]) => f >= a && f <= b));
-        s += `<g data-midi="${midi}"><circle cx="${x(f)}" cy="${y(c)}" r="13" fill="${on ? (n === M.pc(t) ? 'var(--accent)' : 'var(--warn)') : 'transparent'}"/>`;
-        if (on) s += `<text x="${x(f)}" y="${y(c) + 4}" class="nome">${M.NOTAS[n]}</text>`;
+        const on = !modoDueto && notas.includes(n) && (!janelas || janelas.some(([a, b]) => f >= a && f <= b));
+        s += `<g data-midi="${midi}" data-pos="${c}-${f}">`;
+        if (on) {
+          const tonica = n === M.pc(t);
+          const corNota = tonica ? '#38e8ff' : '#ffb04d';
+          s += `<circle cx="${cx(f)}" cy="${y}" r="17" fill="${corNota}" opacity=".26" filter="url(#${tonica ? 'glowCyan' : 'glowAmber'})"/>`
+            + `<circle class="nota-bolha" cx="${cx(f)}" cy="${y}" r="11" fill="#071522" stroke="${corNota}" stroke-width="2.6"/>`
+            + `<text x="${cx(f)}" y="${y + 4}" fill="#fff" font-weight="bold" font-size="11">${M.NOTAS[n]}</text>`;
+        } else {
+          s += `<circle cx="${cx(f)}" cy="${y}" r="11" fill="transparent"/>`;
+        }
         s += '</g>';
       }
     });
     $('braco').innerHTML = s + '</svg>';
+    const NOMES_ESCALA = { maior: 'Escala maior', menor: 'Menor natural',
+      pentaMaior: 'Pentatônica maior', pentaMenor: 'Pentatônica menor', blues: 'Pentatônica blues' };
+    $('titulo-escala').textContent = NOMES_ESCALA[tipo] + ' de ' + t + (modoDueto ? ' — duetada' : '');
     $('lista-notas').textContent = 'Notas: ' + notas.map((n) => M.NOTAS[n]).join(', ')
-      + ' · cordas de cima (1ª, agudas) para baixo (6ª, graves) no desenho; no violão, a 6ª fica em cima.';
+      + ' · 6ª corda (grave) em cima, como no violão no colo.';
     document.querySelectorAll('#caged button').forEach((b, i) => b.classList.toggle('primary', i - 1 === (formaSel === null ? -1 : formaSel)));
+    aplicarZoom();
     document.querySelectorAll('#penta button').forEach((b, i) => b.classList.toggle('primary', i === formaSel && tipo === 'pentaMenor'));
   }
-  [null, 0, 1, 2, 3, 4].forEach((i) => {
+  let zoomBraco = 1;
+  function aplicarZoom() {
+    const svg = document.querySelector('#braco svg');
+    if (svg) svg.style.minWidth = Math.round(780 * zoomBraco) + 'px';
+  }
+  $('zoom-mais').onclick = () => { zoomBraco = Math.min(2, zoomBraco + 0.25); aplicarZoom(); };
+  $('zoom-menos').onclick = () => { zoomBraco = Math.max(0.6, zoomBraco - 0.25); aplicarZoom(); };
+
+  // Botões das formas CAGED e desenhos da pentatônica
+  const FORMAS = ['C', 'A', 'G', 'E', 'D'];
+  $('caged').replaceChildren(...['Todas', ...FORMAS.map((f) => 'Forma ' + f)].map((rotulo, i) => {
     const b = document.createElement('button');
     b.className = 'btn';
-    b.textContent = i === null ? 'Todas' : 'Forma ' + 'CAGED'[i];
-    b.onclick = () => { formaSel = i; braco(); };
-    $('caged').appendChild(b);
-  });
-  [0, 1, 2, 3, 4].forEach((i) => {
+    b.textContent = rotulo;
+    b.onclick = () => { formaSel = i === 0 ? null : i - 1; braco(); };
+    return b;
+  }));
+  $('penta').replaceChildren(...[1, 2, 3, 4, 5].map((n, i) => {
     const b = document.createElement('button');
     b.className = 'btn';
-    b.textContent = 'Desenho ' + (i + 1);
-    b.onclick = () => { $('tipo-escala').value = 'pentaMenor'; formaSel = i; braco(); };
-    $('penta').appendChild(b);
-  });
-  $('btn-explique').onclick = () => {
-    const div = $('explicacao');
-    div.hidden = !div.hidden;
-    $('btn-explique').textContent = div.hidden ? '📖 Explique' : '📖 Esconder explicação';
-  };
+    b.textContent = 'Desenho ' + n;
+    b.onclick = () => {
+      $('tipo-escala').value = 'pentaMenor';
+      formaSel = i;
+      braco();
+    };
+    return b;
+  }));
   $('parar-som').onclick = parar;
+  $('btn-explique').onclick = () => {
+    const ex = $('explicacao');
+    ex.hidden = !ex.hidden;
+  };
+  function tocarDueto(graus) {
+    // Dueto nas cordas Si e Mi (1a e 2a), como nas tablaturas de viola/sertanejo:
+    // pares andando pelo braço, terça ou sexta entre as duas notas.
+    parar();
+    const t = $('tonica-escala').value, tipo = $('tipo-escala').value;
+    const notas = M.escala(t, tipo);
+    const [c1, c2] = $('par-dueto').value.split('-').map(Number);
+    const seq = [];
+    for (let f = 0; f <= 15; f++) {
+      const pcB = (M.CORDAS[c1] + f) % 12;
+      if (!notas.includes(pcB)) continue;
+      const grau = notas.indexOf(pcB);
+      const pcAlvo = notas[(grau + graus) % notas.length];
+      for (let f2 = Math.max(0, f - 4); f2 <= Math.min(15, f + 4); f2++) {
+        if ((M.CORDAS[c2] + f2) % 12 === pcAlvo && M.CORDAS[c2] + f2 > M.CORDAS[c1] + f && Math.abs(f2 - f) <= 4) {
+          seq.push([{ midi: M.CORDAS[c1] + f, pos: c1 + '-' + f },
+                    { midi: M.CORDAS[c2] + f2, pos: c2 + '-' + f2 }]);
+          break;
+        }
+      }
+    }
+    const passo = 60000 / Number($('vel-dueto').value);
+    const idaEVolta = seq.concat(seq.slice(0, -1).reverse());
+    idaEVolta.forEach((par, i) => {
+      par.forEach((n) => corda(n.midi, i * passo / 1000));
+      timersDesenho.push(setTimeout(() => {
+        document.querySelectorAll('#braco .acesa').forEach((el) => el.classList.remove('acesa'));
+        par.forEach((n) => {
+          const g = document.querySelector(`#braco [data-pos="${n.pos}"]`);
+          if (!g) return;
+          g.innerHTML = `<circle class="nota-bolha acesa" cx="${g.querySelector('circle').getAttribute('cx')}" cy="${g.querySelector('circle').getAttribute('cy')}" r="13" fill="var(--accent)"/>`
+            + `<text x="${g.querySelector('circle').getAttribute('cx')}" y="${Number(g.querySelector('circle').getAttribute('cy')) + 4}" fill="#04222b" font-weight="800" font-size="11">${M.NOTAS[n.midi % 12]}</text>`;
+        });
+      }, i * passo));
+    });
+  }
+  (() => {
+    const nomes = ['Mi grave', 'Lá', 'Ré', 'Sol', 'Si', 'Mi agudo'];
+    const sel = $('par-dueto');
+    for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) {
+      sel.add(new Option(`${nomes[a]} + ${nomes[b]}`, `${a}-${b}`));
+    }
+    sel.value = '4-5';
+  })();
+  $('btn-dueto').onclick = () => {
+    modoDueto = !modoDueto;
+    $('painel-dueto').hidden = !modoDueto;
+    $('btn-dueto').classList.toggle('primary', modoDueto);
+    parar();
+    braco();
+  };
+  $('limpar-dueto').onclick = () => { parar(); braco(); };
+  $('vel-dueto').oninput = () => { $('vel-dueto-num').textContent = $('vel-dueto').value + ' bpm'; };
+  $('dueto-tercas').onclick = () => tocarDueto(2);
+  $('dueto-sextas').onclick = () => tocarDueto(5);
   $('tocar-desenho').onclick = () => {
     const t = $('tonica-escala').value;
-    const notas = M.escala(t, 'pentaMenor');
-    const janelas = formaSel === null ? [[0, 15]] : M.caged(t, 'pentaMenor')[formaSel].janelas;
+    const tipo = $('tipo-escala').value;
+    const notas = M.escala(t, tipo);
+    const janelas = formaSel === null ? [[0, 15]] : M.caged(t, tipo)[formaSel].janelas;
     const seq = [];
-    M.CORDAS.forEach((aberta) => {
+    M.CORDAS.forEach((aberta, c) => {
       for (let f = 0; f <= 15; f++) {
-        if (notas.includes((aberta + f) % 12) && janelas.some(([a, b]) => f >= a && f <= b)) seq.push(aberta + f);
+        if (notas.includes((aberta + f) % 12) && janelas.some(([a, b]) => f >= a && f <= b)) seq.push({ midi: aberta + f, pos: c + '-' + f });
       }
     });
-    seq.sort((a, b) => a - b);
+    seq.sort((a, b) => a.midi - b.midi);
     const idaEVolta = seq.concat(seq.slice(0, -1).reverse());
-    idaEVolta.forEach((midi, i) => corda(midi, i * 0.32));
+    idaEVolta.forEach((item, i) => {
+      corda(item.midi, i * 0.32);
+      timersDesenho.push(setTimeout(() => {
+        document.querySelectorAll('#braco .acesa').forEach((el) => el.classList.remove('acesa'));
+        const el = document.querySelector(`#braco [data-pos="${item.pos}"] .nota-bolha`);
+        if (el) el.classList.add('acesa');
+      }, i * 320));
+    });
+    timersDesenho.push(setTimeout(() => document.querySelectorAll('#braco .acesa')
+      .forEach((el) => el.classList.remove('acesa')), idaEVolta.length * 320 + 300));
   };
   $('braco').addEventListener('click', (e) => {
     const g = e.target.closest('[data-midi]');
@@ -237,19 +475,84 @@
   $('tonica-escala').onchange = $('tipo-escala').onchange = braco;
 
   // Diagramas de acordes
+  function pestanaDe(v) {
+    if (typeof v.pestana !== 'number') return v.pestana || null;
+    const cs = v.casas.map((f, c) => (f === v.pestana ? c : -1)).filter((c) => c >= 0);
+    return cs.length > 1 ? { casa: v.pestana, de: Math.min(...cs), ate: Math.max(...cs) } : null;
+  }
+  function bracoAcorde(v, titulo) {
+    // Mesmo braço da aba Harmonia (geometria e gradientes reaproveitados)
+    const pest = pestanaDe(v);
+    const NUT_X = 310, BW = 895, BY = 92, BH = 136;
+    const pos = [0];
+    for (let i = 1; i <= 15; i++) pos.push(1 - Math.pow(2, -i / 14));
+    const fx = pos.map((r) => NUT_X + (r / pos[15]) * BW);
+    const sy = Array.from({ length: 6 }, (_, i) => BY + 16 + (i * (BH - 32)) / 5);
+    const pegXs = [130, 198, 266];
+    const pegMap = [
+      { x: pegXs[2], y: BY + 26 }, { x: pegXs[1], y: BY + 26 }, { x: pegXs[0], y: BY + 26 },
+      { x: pegXs[0], y: BY + BH - 26 }, { x: pegXs[1], y: BY + BH - 26 }, { x: pegXs[2], y: BY + BH - 26 }];
+    let s = '<svg viewBox="0 0 1240 320" class="braco-svg"><defs>'
+      + '<linearGradient id="awood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4e2a1b"/><stop offset=".35" stop-color="#6b3d27"/><stop offset=".7" stop-color="#4d2819"/><stop offset="1" stop-color="#3a1f14"/></linearGradient>'
+      + '<linearGradient id="ahs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d1e12"/><stop offset=".5" stop-color="#6b3c26"/><stop offset="1" stop-color="#2b140b"/></linearGradient>'
+      + '<radialGradient id="apeg" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#f7f9fb"/><stop offset=".6" stop-color="#9ca9b5"/><stop offset="1" stop-color="#4f5a64"/></radialGradient>'
+      + '</defs>';
+    pegXs.forEach((x) => {
+      s += `<rect x="${x - 5}" y="54" width="10" height="${BY - 52}" rx="2" fill="#69737d"/>`;
+      s += `<rect x="${x - 5}" y="${BY + BH - 2}" width="10" height="${268 - BY - BH}" rx="2" fill="#69737d"/>`;
+      [52, 268].forEach((cy) => { s += `<ellipse cx="${x}" cy="${cy}" rx="23" ry="13.5" fill="url(#apeg)" stroke="#262e35" stroke-width="1.8"/>`; });
+    });
+    s += `<path d="M 64 86 C 54 106, 48 132, 48 160 C 48 188, 54 214, 64 234 Q 88 226, 126 230 Q 220 236, 276 228 Q 298 226, ${NUT_X} ${BY + BH} L ${NUT_X} ${BY} Q 298 ${BY - 2}, 276 ${BY - 4} Q 220 ${BY - 12}, 126 ${BY - 6} Q 88 ${BY - 2}, 64 86 Z" fill="url(#ahs)" stroke="#1f0d07" stroke-width="3.2"/>`;
+    pegXs.forEach((x) => [BY + 26, BY + BH - 26].forEach((py) => {
+      s += `<circle cx="${x}" cy="${py}" r="11" fill="url(#apeg)" stroke="#283037" stroke-width="1.5"/><circle cx="${x}" cy="${py}" r="2" fill="#1f252b"/>`;
+    }));
+    s += `<rect x="${NUT_X}" y="${BY}" width="${BW}" height="${BH}" fill="url(#awood)" stroke="#26130c" stroke-width="3"/>`;
+    s += `<rect x="${NUT_X - 6}" y="${BY - 2}" width="12" height="${BH + 4}" rx="2" fill="#f3ebd9"/>`;
+    [3, 5, 7, 9, 15].forEach((f) => { s += `<circle cx="${(fx[f - 1] + fx[f]) / 2}" cy="${BY + BH / 2}" r="6" fill="rgba(235,225,205,0.48)"/>`; });
+    [0.28, 0.72].forEach((k) => { s += `<circle cx="${(fx[11] + fx[12]) / 2}" cy="${BY + BH * k}" r="6" fill="rgba(235,225,205,0.48)"/>`; });
+    for (let i = 1; i <= 15; i++) s += `<line x1="${fx[i]}" y1="${BY}" x2="${fx[i]}" y2="${BY + BH}" stroke="#d8e1e8" stroke-width="2.8" opacity="0.9"/>`;
+    [1, 3, 5, 7, 9, 12, 15].forEach((f) => { s += `<text x="${(fx[f - 1] + fx[f]) / 2}" y="${BY + BH + 20}" fill="#6d90a8" font-size="13" text-anchor="middle">${f}ª</text>`; });
+    sy.forEach((y, i) => {
+      const w = 3.6 - i * 0.44, cor = i < 3 ? '#e0a96d' : '#dce5ee';
+      s += `<line x1="${pegMap[i].x}" y1="${pegMap[i].y}" x2="${NUT_X}" y2="${y}" stroke="${cor}" stroke-width="${w}"/>`;
+      s += `<line x1="${NUT_X}" y1="${y}" x2="${NUT_X + BW}" y2="${y}" stroke="${cor}" stroke-width="${w}"/>`;
+    });
+    if (pest) {
+      const cx = (fx[pest.casa - 1] + fx[pest.casa]) / 2;
+      s += `<rect x="${cx - 11}" y="${sy[pest.de] - 14}" width="22" height="${sy[pest.ate] - sy[pest.de] + 28}" rx="11" fill="var(--accent)" opacity="0.9"/>`;
+      s += `<text x="${cx}" y="${BY - 14}" fill="var(--accent)" font-size="15" font-weight="700" text-anchor="middle">pestana ${pest.casa}ª</text>`;
+    }
+    const baixo = v.casas.findIndex((f) => f >= 0);
+    v.casas.forEach((f, c) => {
+      const rx = NUT_X + BW + 24;
+      if (f < 0) s += `<text x="${rx}" y="${sy[c] + 6}" fill="#ff8b8b" font-size="26" font-weight="700" text-anchor="middle">×</text>`;
+      else if (c === baixo) s += `<circle cx="${rx}" cy="${sy[c]}" r="10" fill="#fff"/>`;
+      else s += `<circle cx="${rx}" cy="${sy[c]}" r="10" fill="none" stroke="#fff" stroke-width="2.6"/>`;
+      if (f < 0) s += `<text x="${NUT_X - 26}" y="${sy[c] + 5}" fill="#ff8b8b" font-size="17" font-weight="700" text-anchor="middle">×</text>`;
+      else if (f === 0) s += `<circle cx="${NUT_X - 26}" cy="${sy[c]}" r="9" fill="none" stroke="var(--accent)" stroke-width="2.4"/>`;
+      else if (pest && f === pest.casa && c >= pest.de && c <= pest.ate) {}
+      else {
+        const cx = (fx[f - 1] + fx[f]) / 2;
+        s += `<circle cx="${cx}" cy="${sy[c]}" r="11" fill="#071522" stroke="var(--accent)" stroke-width="2.6"/><text x="${cx}" y="${sy[c] + 4}" fill="#fff" font-size="12" font-weight="700" text-anchor="middle">${v.dedo[c]}</text>`;
+      }
+    });
+    $('braco-acorde').innerHTML = `<p class="braco-titulo">${titulo} no braço — clique numa maneira acima para trocar</p>` + s + '</svg>';
+  }
   function diagrama(v, titulo) {
     const alto = Math.max(...v.casas);
-    const ini = alto <= 4 ? 1 : v.casaBase;
+    const ini = v.base && v.base > 1 ? v.base : (alto <= 4 ? 1 : v.casaBase);
     const x = (c) => 30 + c * 24, y = (f) => 30 + (f - ini + 0.5) * 30;
     let s = '<svg viewBox="0 0 180 190" width="180" height="190">';
     for (let c = 0; c < 6; c++) s += `<line x1="${x(c)}" y1="30" x2="${x(c)}" y2="180" stroke="#999"/>`;
     for (let i = 0; i <= 5; i++) s += `<line x1="30" y1="${30 + i * 30}" x2="150" y2="${30 + i * 30}" stroke="#999" stroke-width="${i === 0 && ini === 1 ? 5 : 1}"/>`;
     if (ini > 1) s += `<text x="12" y="50" class="num">${ini}ª</text>`;
-    if (v.pestana) {
-      s += `<rect x="${x(v.pestana.de) - 9}" y="${y(v.pestana.casa) - 9}" width="${x(v.pestana.ate) - x(v.pestana.de) + 18}" height="18" rx="9" fill="var(--accent)"/>`;
+    const pest = typeof v.pestana === 'number' ? pestanaDe(v) : v.pestana;
+    if (pest) {
+      s += `<rect x="${x(pest.de) - 9}" y="${y(pest.casa) - 9}" width="${x(pest.ate) - x(pest.de) + 18}" height="18" rx="9" fill="var(--accent)"/>`;
     }
     v.casas.forEach((f, c) => {
       if (f <= 0) s += `<text x="${x(c)}" y="20" class="num">${f ? '×' : '○'}</text>`;
+      else if (pest && f === pest.casa && c >= pest.de && c <= pest.ate) { /* pestana ja mostra */ }
       else s += `<circle cx="${x(c)}" cy="${y(f)}" r="9" fill="var(--accent)"/><text x="${x(c)}" y="${y(f) + 4}" class="nome">${v.dedo[c]}</text>`;
     });
     const fig = document.createElement('figure');
@@ -260,63 +563,230 @@
     b.className = 'btn';
     b.textContent = 'Ouvir';
     b.onclick = () => { parar(); dedilhar(v.casas); };
-    fig.append(legenda, b);
+    const notasFig = document.createElement('figcaption');
+    notasFig.textContent = v.casas.map((f, c) => f < 0 ? '×' : M.NOTAS[(M.CORDAS[c] + f) % 12]).join(' · ');
+    fig.append(legenda, notasFig, b);
     return fig;
   }
+  let cagedAcordes = false;
+  $('btn-caged-acordes').onclick = () => {
+    cagedAcordes = !cagedAcordes;
+    $('btn-caged-acordes').classList.toggle('primary', cagedAcordes);
+    acorde();
+  };
   function acorde() {
     const t = $('tonica-acorde').value, tipo = $('tipo-acorde').value;
     const def = M.ACORDES[tipo];
     $('info-acorde').textContent = `${t}${def.sufixo}. Notas: ${def.int.map((i) => M.NOTAS[(M.pc(t) + i) % 12]).join(', ')}. Intervalos: ${def.int.map((i) => M.INTERVALOS[i]).join(', ')}.`;
-    $('diagramas').replaceChildren(...M.variacoes(t, tipo).map((v) => diagrama(v, v.forma ? 'Forma ' + v.forma : 'Variação')));
+    const vars = M.variacoes(t, tipo);
+    const CHAVES_DB = ['C','Csharp','D','Eb','E','F','Fsharp','G','Ab','A','Bb','B'];
+    const doBanco = (!cagedAcordes && window.ACORDES_DB)
+      ? (window.ACORDES_DB[CHAVES_DB[M.pc(t)]] || {})[tipo] : null;
+    const lista = cagedAcordes ? vars
+      : (doBanco && doBanco.length ? doBanco.slice(0, 5) : vars.slice(0, 5));
+    const figs = lista.map((v, i) => {
+      const nome = cagedAcordes && v.forma ? 'Forma ' + v.forma : 'Maneira ' + (i + 1);
+      const fig = diagrama(v, nome);
+      fig.classList.add('clicavel');
+      fig.onclick = (e) => {
+        if (e.target.tagName === 'BUTTON') return;
+        figs.forEach((f) => f.classList.remove('selecionada'));
+        fig.classList.add('selecionada');
+        bracoAcorde(v, nome);
+      };
+      return fig;
+    });
+    $('diagramas').replaceChildren(...figs);
+    if (lista.length) {
+      figs[0].classList.add('selecionada');
+      bracoAcorde(lista[0], cagedAcordes && lista[0].forma ? 'Forma ' + lista[0].forma : 'Maneira 1');
+    }
   }
   $('tonica-acorde').onchange = $('tipo-acorde').onchange = acorde;
 
-  // Campo harmônico
-  const TONS = {
-    maior: ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'],
-    menor: ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B']
+  // Busca de acorde digitado
+  const NOMES_PT = { do:'C', re:'D', mi:'E', fa:'F', sol:'G', la:'A', si:'B' };
+  function buscarAcorde() {
+    let q = $('busca-acorde').value.trim().toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    $('busca-erro').textContent = '';
+    let raiz = null, resto = '';
+    for (const [pt, en] of Object.entries(NOMES_PT)) {
+      if (q.startsWith(pt)) { raiz = en; resto = q.slice(pt.length).trim(); break; }
+    }
+    if (!raiz) {
+      const m = q.match(/^([a-g])(#|b)?(.*)$/);
+      if (!m) { $('busca-erro').textContent = 'Não entendi. Tente: Am, Bm7, F#m, sol maior.'; return; }
+      raiz = m[1].toUpperCase() + (m[2] === '#' ? '#' : '');
+      if (m[2] === 'b') raiz = M.NOTAS[(M.pc(m[1].toUpperCase()) + 11) % 12];
+      resto = m[3].trim();
+    }
+    resto = resto.replace('maior', '').replace('menor', 'm').replace(' ', '')
+      .replace('diminuto', 'dim7').replace('°7', 'dim7').replace('°', 'dim7');
+    const tipos = Object.entries(M.ACORDES)
+      .sort((a, b) => b[1].sufixo.length - a[1].sufixo.length);
+    const achado = tipos.find(([, def]) => def.sufixo.toLowerCase() === resto);
+    if (!achado) { $('busca-erro').textContent = 'Tipo de acorde não reconhecido: "' + resto + '".'; return; }
+    $('tonica-acorde').value = raiz;
+    $('tipo-acorde').value = achado[0];
+    acorde();
+  }
+  $('btn-busca').onclick = buscarAcorde;
+  $('busca-acorde').addEventListener('keydown', (e) => { if (e.key === 'Enter') buscarAcorde(); });
+
+  // Montador: braço vazio que diz o nome do acorde
+  const montado = [0, 0, 0, 0, 0, 0];
+  let pestanaMontada = null; // {casa, de, ate} // casa por corda; -1 abafada, 0 solta
+  function identificar() {
+    const notas = [];
+    montado.forEach((f, c) => { if (f >= 0) notas.push((M.CORDAS[c] + f) % 12); });
+    if (notas.length < 2) return 'Marque pelo menos duas cordas.';
+    const unicas = [...new Set(notas)];
+    const baixo = notas[0];
+    const nomes = [];
+    for (let r = 0; r < 12; r++) {
+      for (const [tipo, def] of Object.entries(M.ACORDES)) {
+        const esperado = def.int.map((i) => (r + i) % 12);
+        if (esperado.length === unicas.length && esperado.every((n) => unicas.includes(n))) {
+          let nome = M.NOTAS[r] + def.sufixo;
+          if (baixo !== r) nome += '/' + M.NOTAS[baixo];
+          nomes.push(nome);
+        }
+      }
+    }
+    const lista = unicas.map((n) => M.NOTAS[n]).join(', ');
+    if (!nomes.length) return 'Não reconheci um acorde conhecido. Notas: ' + lista;
+    const peso = (n) => (/m5\+|dim|aug|5\+/.test(n) ? 2 : 0) + (n.includes('/') ? 1 : 0);
+    nomes.sort((a, b) => (peso(a) - peso(b)) || (a.length - b.length));
+    return 'Esse acorde é: ' + nomes[0] + ' (notas: ' + lista + ')';
+  }
+  function desenharMontador() {
+    const NUT_X = 310, BW = 895, BY = 92, BH = 136;
+    const pos = [0];
+    for (let i = 1; i <= 15; i++) pos.push(1 - Math.pow(2, -i / 14));
+    const fx = pos.map((r) => NUT_X + (r / pos[15]) * BW);
+    const sy = Array.from({ length: 6 }, (_, i) => BY + 16 + (i * (BH - 32)) / 5);
+    const pegXs = [130, 198, 266];
+    const pegMap = [
+      { x: pegXs[2], y: BY + 26 }, { x: pegXs[1], y: BY + 26 }, { x: pegXs[0], y: BY + 26 },
+      { x: pegXs[0], y: BY + BH - 26 }, { x: pegXs[1], y: BY + BH - 26 }, { x: pegXs[2], y: BY + BH - 26 }];
+    let s = '<svg viewBox="0 0 1240 320" class="braco-svg"><defs>'
+      + '<linearGradient id="dwood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4e2a1b"/><stop offset=".35" stop-color="#6b3d27"/><stop offset=".7" stop-color="#4d2819"/><stop offset="1" stop-color="#3a1f14"/></linearGradient>'
+      + '<linearGradient id="dhs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d1e12"/><stop offset=".5" stop-color="#6b3c26"/><stop offset="1" stop-color="#2b140b"/></linearGradient>'
+      + '<radialGradient id="dpeg" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#f7f9fb"/><stop offset=".6" stop-color="#9ca9b5"/><stop offset="1" stop-color="#4f5a64"/></radialGradient>'
+      + '</defs>';
+    pegXs.forEach((x) => {
+      s += `<rect x="${x - 5}" y="54" width="10" height="${BY - 52}" rx="2" fill="#69737d"/>`;
+      s += `<rect x="${x - 5}" y="${BY + BH - 2}" width="10" height="${268 - BY - BH}" rx="2" fill="#69737d"/>`;
+      [52, 268].forEach((cy) => { s += `<ellipse cx="${x}" cy="${cy}" rx="23" ry="13.5" fill="url(#dpeg)" stroke="#262e35" stroke-width="1.8"/>`; });
+    });
+    s += `<path d="M 64 86 C 54 106, 48 132, 48 160 C 48 188, 54 214, 64 234 Q 88 226, 126 230 Q 220 236, 276 228 Q 298 226, ${NUT_X} ${BY + BH} L ${NUT_X} ${BY} Q 298 ${BY - 2}, 276 ${BY - 4} Q 220 ${BY - 12}, 126 ${BY - 6} Q 88 ${BY - 2}, 64 86 Z" fill="url(#dhs)" stroke="#1f0d07" stroke-width="3.2"/>`;
+    pegXs.forEach((x) => [BY + 26, BY + BH - 26].forEach((py) => {
+      s += `<circle cx="${x}" cy="${py}" r="11" fill="url(#dpeg)" stroke="#283037" stroke-width="1.5"/><circle cx="${x}" cy="${py}" r="2" fill="#1f252b"/>`;
+    }));
+    s += `<rect x="${NUT_X}" y="${BY}" width="${BW}" height="${BH}" fill="url(#dwood)" stroke="#26130c" stroke-width="3"/>`;
+    s += `<rect x="${NUT_X - 6}" y="${BY - 2}" width="12" height="${BH + 4}" rx="2" fill="#f3ebd9"/>`;
+    [3, 5, 7, 9, 15].forEach((f) => { s += `<circle cx="${(fx[f - 1] + fx[f]) / 2}" cy="${BY + BH / 2}" r="6" fill="rgba(235,225,205,0.48)"/>`; });
+    [0.28, 0.72].forEach((k) => { s += `<circle cx="${(fx[11] + fx[12]) / 2}" cy="${BY + BH * k}" r="6" fill="rgba(235,225,205,0.48)"/>`; });
+    for (let i = 1; i <= 15; i++) s += `<line x1="${fx[i]}" y1="${BY}" x2="${fx[i]}" y2="${BY + BH}" stroke="#d8e1e8" stroke-width="2.8" opacity="0.9"/>`;
+    [1, 3, 5, 7, 9, 12, 15].forEach((f) => { s += `<text x="${(fx[f - 1] + fx[f]) / 2}" y="${BY + BH + 20}" fill="#6d90a8" font-size="13" text-anchor="middle">${f}ª</text>`; });
+    sy.forEach((y, i) => {
+      const w = 3.6 - i * 0.44, cor = i < 3 ? '#e0a96d' : '#dce5ee';
+      s += `<line x1="${pegMap[i].x}" y1="${pegMap[i].y}" x2="${NUT_X}" y2="${y}" stroke="${cor}" stroke-width="${w}"/>`;
+      s += `<line x1="${NUT_X}" y1="${y}" x2="${NUT_X + BW}" y2="${y}" stroke="${cor}" stroke-width="${w}"/>`;
+    });
+    const baixo = montado.findIndex((f) => f >= 0);
+    const casaPest = pestanaMontada ? pestanaMontada.casa : null;
+    let barraPest = '';
+    if (pestanaMontada) {
+      const cx = (fx[casaPest - 1] + fx[casaPest]) / 2;
+      barraPest += `<g id="pestana-movel" style="cursor:grab;touch-action:none"><rect x="${cx - 11}" y="${sy[pestanaMontada.de] - 14}" width="22" height="${sy[pestanaMontada.ate] - sy[pestanaMontada.de] + 28}" rx="11" fill="var(--accent)" opacity="0.92"/>`;
+      barraPest += `<circle data-alca="de" cx="${cx}" cy="${sy[pestanaMontada.de] - 14}" r="10" fill="#fff" style="cursor:ns-resize"/>`;
+      barraPest += `<circle data-alca="ate" cx="${cx}" cy="${sy[pestanaMontada.ate] + 14}" r="10" fill="#fff" style="cursor:ns-resize"/></g>`;
+      s += `<text x="${cx}" y="${BY - 14}" fill="var(--accent)" font-size="15" font-weight="700" text-anchor="middle">pestana ${casaPest}ª — arraste para mover, puxe as pontas para ajustar</text>`;
+    }
+    montado.forEach((f, c) => {
+      const rx = NUT_X + BW + 24;
+      s += `<g data-corda="${c}"><circle cx="${rx}" cy="${sy[c]}" r="16" fill="transparent"/>`;
+      if (f < 0) s += `<text x="${rx}" y="${sy[c] + 6}" fill="#ff8b8b" font-size="26" font-weight="700" text-anchor="middle">×</text>`;
+      else if (c === baixo) s += `<circle cx="${rx}" cy="${sy[c]}" r="10" fill="#fff"/>`;
+      else s += `<circle cx="${rx}" cy="${sy[c]}" r="10" fill="none" stroke="#fff" stroke-width="2.6"/>`;
+      s += '</g>';
+      if (f > 0 && f !== casaPest) {
+        const cx = (fx[f - 1] + fx[f]) / 2;
+        s += `<circle cx="${cx}" cy="${sy[c]}" r="14" fill="var(--accent)"/><text x="${cx}" y="${sy[c] + 4}" fill="#04222b" font-size="12" font-weight="800" text-anchor="middle">${M.NOTAS[(M.CORDAS[c] + f) % 12]}</text>`;
+      } else if (f === 0) {
+        s += `<circle cx="${NUT_X - 26}" cy="${sy[c]}" r="9" fill="none" stroke="var(--accent)" stroke-width="2.4"/>`;
+      }
+    });
+    for (let c = 0; c < 6; c++) for (let f = 1; f <= 15; f++) {
+      s += `<rect data-casa="${c},${f}" x="${fx[f - 1]}" y="${sy[c] - 14}" width="${fx[f] - fx[f - 1]}" height="28" fill="transparent"/>`;
+    }
+    $('montador').innerHTML = s + barraPest + '</svg>';
+    $('nome-montado').textContent = identificar();
+  }
+  $('btn-pestana').onclick = () => {
+    if (pestanaMontada) {
+      for (let i = pestanaMontada.de; i <= pestanaMontada.ate; i++)
+        if (montado[i] === pestanaMontada.casa) montado[i] = 0;
+      pestanaMontada = null;
+    } else {
+      pestanaMontada = { casa: 1, de: 0, ate: 5 };
+      aplicarPestana();
+    }
+    $('btn-pestana').classList.toggle('primary', !!pestanaMontada);
+    desenharMontador();
   };
-  function tonicas() {
-    const atual = $('tonica-campo').value || 'C';
-    const lista = TONS[$('modo-campo').value === 'maior' ? 'maior' : 'menor'];
-    $('tonica-campo').replaceChildren(...lista.map((n) => new Option(n, n)));
-    $('tonica-campo').value = lista.find((n) => M.pc(n) === M.pc(atual));
-    campo();
+  function aplicarPestana() {
+    for (let i = pestanaMontada.de; i <= pestanaMontada.ate; i++)
+      if (montado[i] <= pestanaMontada.casa) montado[i] = pestanaMontada.casa;
   }
-  function campo() {
-    const modo = $('modo-campo').value;
-    const graus = M.campo($('tonica-campo').value, modo);
-    $('campo-corpo').replaceChildren(...graus.map((g) => {
-      const tr = document.createElement('tr');
-      const b = document.createElement('button');
-      b.className = 'btn';
-      b.textContent = g.nome;
-      b.onclick = () => {
-        const v = M.variacoes(g.raiz, g.tipo)[0];
-        parar();
-        dedilhar(v.casas);
-        $('campo-diagrama').replaceChildren(diagrama(v, g.nome));
-      };
-      [g.grau, b, g.tipo, g.funcao].forEach((c) => tr.insertCell().append(c));
-      return tr;
-    }));
-    $('progressoes').replaceChildren(...M.progressoes(graus, modo).map((p) => {
-      const b = document.createElement('button');
-      b.className = 'btn';
-      b.textContent = '▶ ' + p.nome;
-      b.onclick = () => {
-        parar();
-        p.acordes.forEach((g, i) => dedilhar(M.variacoes(g.raiz, g.tipo)[0].casas, i * 1.8));
-      };
-      return b;
-    }));
-    $('campo-diagrama').replaceChildren();
-  }
-  $('modo-campo').onchange = tonicas;
-  $('tonica-campo').onchange = campo;
+  $('montador').addEventListener('click', (e) => {
+    const casa = e.target.closest('[data-casa]');
+    const corda = e.target.closest('[data-corda]');
+    if (casa) {
+      const [c, f] = casa.dataset.casa.split(',').map(Number);
+      const volta = pestanaMontada && c >= pestanaMontada.de && c <= pestanaMontada.ate
+        ? pestanaMontada.casa : 0;
+      montado[c] = montado[c] === f ? volta : f;
+    } else if (corda) {
+      const c = Number(corda.dataset.corda);
+      montado[c] = montado[c] === -1 ? 0 : -1;
+    } else return;
+    desenharMontador();
+  });
+  let arrasto = null;
+  $('montador').addEventListener('pointerdown', (e) => {
+    const alca = e.target.closest('[data-alca]');
+    const barra = e.target.closest('#pestana-movel');
+    if (!pestanaMontada || (!alca && !barra)) return;
+    arrasto = { tipo: alca ? alca.dataset.alca : 'mover', x: e.clientX, y: e.clientY,
+      ini: { ...pestanaMontada } };
+    e.preventDefault();
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!arrasto) return;
+    const svg = $('montador').querySelector('svg');
+    const escala = 1240 / svg.getBoundingClientRect().width;
+    const dx = (e.clientX - arrasto.x) * escala, dy = (e.clientY - arrasto.y) * escala;
+    for (let i = arrasto.ini.de; i <= arrasto.ini.ate; i++)
+      if (montado[i] === arrasto.ini.casa) montado[i] = 0;
+    if (arrasto.tipo === 'mover') {
+      pestanaMontada.casa = Math.max(1, Math.min(15, arrasto.ini.casa + Math.round(dx / 55)));
+    } else {
+      const passo = Math.round(dy / 21);
+      if (arrasto.tipo === 'de') pestanaMontada.de = Math.max(0, Math.min(pestanaMontada.ate, arrasto.ini.de + passo));
+      else pestanaMontada.ate = Math.min(5, Math.max(pestanaMontada.de, arrasto.ini.ate + passo));
+    }
+    aplicarPestana();
+    desenharMontador();
+  });
+  window.addEventListener('pointerup', () => { arrasto = null; });
+  $('ouvir-montado').onclick = () => dedilhar(montado);
+  $('limpar-montado').onclick = () => { montado.fill(0); pestanaMontada = null; $('btn-pestana').classList.remove('primary'); desenharMontador(); };
+  desenharMontador();
 
   braco();
   acorde();
-  tonicas();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 })();
